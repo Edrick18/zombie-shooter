@@ -1,4 +1,4 @@
-ZOMBIE-SHOOTER – Prototyp v0.3.0
+ZOMBIE-SHOOTER – Prototyp v0.3.1
 ================================
 
 Starten
@@ -11,7 +11,8 @@ klicken.
 
 Der allererste Start dauert ein paar Sekunden länger (Ladebild "Gleich geht's los").
 
-Wer schon v0.2.0 gespielt hat: Konto und freigeschaltete Pakete bleiben erhalten.
+Wer schon v0.2.0 oder v0.3.0 gespielt hat: Konto, freigeschaltete Pakete und Einstellungen
+bleiben erhalten.
 
 
 Worum es geht
@@ -20,6 +21,16 @@ Du bist Kandidat einer Gameshow und überlebst Welle um Welle Zombies. Aus Kiste
 Waffen, Kameras und Gegenstände, die du in deinen Rucksack packst. Wie du packst, bestimmt
 deinen Build. Nach jedem Lauf kommen deine Punkte aufs Konto. Damit schaltest du im
 "Programm" Pakete frei: Was drin ist, liegt danach in den Kisten.
+
+
+Neu in v0.3.1
+-------------
+- Das rote Kill-Zeichen im Fadenkreuz kommt jetzt bei jedem Kill mit der Waffe in der Hand,
+  auch bei Flammenwerfer, Strahl, Raketen und Blitzsprüngen.
+- Kritische Treffer zeigen vier pinke Striche am Treffer-Zeichen.
+- Mit vielen Kameras hängt keine mehr in den oberen Bildecken: Nur die ersten zwei schweben
+  im Bild, alle weiteren seitlich und hinter dir.
+- Die Meldung am Ende einer Welle nennt auch das Material, das du bekommst.
 
 
 Neu in v0.3.0
