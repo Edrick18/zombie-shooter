@@ -82,6 +82,10 @@ func _test_graphics_driver() -> void:
 		"project.godot nennt die Startdatei aus den Einstellungen.")
 	_settings.call("reset_to_defaults")
 	_check(int(_settings.get("graphics_driver")) == 0, "Standard: Unterbau Sicher.")
+	# Werkzeuge mit Bildschirm sperren das Schreiben (write_enabled = false), das Spiel selbst nie.
+	_check(bool(_settings.get("write_enabled")), "Standard: Die Einstellungen dürfen gespeichert werden.")
+	for tool: String in ["capture_game", "perf_game", "perf_late"]:
+		_check(FileAccess.get_file_as_string("res://tests/%s.gd" % tool).contains("\"write_enabled\", false"), "%s sperrt das Schreiben der Einstellungen." % tool)
 	_settings.call("set_graphics_driver", 9)
 	_check(int(_settings.get("graphics_driver")) == 1, "Der Unterbau wird auf den letzten Eintrag begrenzt.")
 	_settings.call("set_value", "graphics_driver", 0)

@@ -2422,6 +2422,7 @@ func _last_amount(zombie: DummyZombie) -> float:
 ## Je Eintrag aus Game.cameras gibt es genau einen Knoten des passenden Typs. Alle teilen sich
 ## die Plätze um den Spieler (Drohnen zuerst) und lesen ihre Werte aus ihrem Eintrag.
 func _test_camera_nodes() -> void:
+	_test_camera_slots()
 	_fresh_run()
 	_effects.call("tick", 0.016)
 	_check(_all_cams().is_empty(), "Ohne Kamera im Rucksack gibt es keinen Kamera-Knoten.")
@@ -2532,6 +2533,31 @@ func _test_camera_nodes() -> void:
 	await process_frame
 	await process_frame
 	_check(get_nodes_in_group("cameras").is_empty() and get_nodes_in_group("drones").is_empty(), "Alle Kameras des alten Laufs sind aus dem Baum verschwunden.")
+
+
+## Plätze um den Spieler (Drone.slot_offset): Nur das erste Paar steht im Bild, alle weiteren
+## außerhalb des Sichtfelds (auch beim größten einstellbaren), und keine zwei ineinander.
+func _test_camera_slots() -> void:
+	var drone_script: GDScript = load("res://scripts/game/upgrades/drone.gd") as GDScript
+	var count: int = 24
+	var offsets: Array[Vector3] = []
+	for index: int in count:
+		offsets.append(drone_script.call("slot_offset", index) as Vector3)
+	var first_angle: float = rad_to_deg(atan2(offsets[0].x, offsets[0].z))
+	_check(first_angle > 20.0 and first_angle < 50.0 and _near(offsets[1].x, -offsets[0].x) and _near(offsets[1].z, offsets[0].z),
+		"Das erste Kamera-Paar steht schräg vorn rechts und links (Winkel %d Grad)." % roundi(first_angle))
+	var in_view: PackedStringArray = PackedStringArray()
+	var too_close: PackedStringArray = PackedStringArray()
+	for index: int in range(2, count):
+		var angle: float = absf(rad_to_deg(atan2(offsets[index].x, offsets[index].z)))
+		if angle < 70.0:
+			in_view.append("%d (%d Grad)" % [index, roundi(angle)])
+	for a: int in count:
+		for b: int in range(a + 1, count):
+			if offsets[a].distance_to(offsets[b]) < 1.0:
+				too_close.append("%d/%d" % [a, b])
+	_check(in_view.is_empty(), "Ab der dritten Kamera steht keine im Bild, auch nicht ab der neunten. Im Bild: " + ", ".join(in_view))
+	_check(too_close.is_empty(), "Die ersten %d Plätze liegen mindestens einen Meter auseinander. Zu nah: %s" % [count, ", ".join(too_close)])
 
 
 # --- Tele-Kamera ---

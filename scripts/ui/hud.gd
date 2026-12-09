@@ -105,6 +105,8 @@ const BUFF_ROW_STEP: float = 32.0
 const BUFF_MAX_ROWS: int = 11
 ## Farbe der Kamera-Zeilen in der Buff-Anzeige.
 const CAMERA_ROW_COLOR: Color = Color(0.74, 0.7, 1.0)
+## Bei diesen Schadensquellen zeigt die Bildmitte den Kill-Marker (siehe _on_zombie_killed).
+const WEAPON_KILL_SOURCES: Array[String] = ["bullet", "flame", "beam", "explosion", "lightning"]
 const UPGRADE_ROW_STEP: float = 48.0
 const RELOAD_KEY_TEXT: String = "R"
 ## Waffenanzeige unten rechts: höchstens so viele Hände, Maße der Kästen je Hand.
@@ -902,6 +904,7 @@ class Crosshair:
 
 ## Treffermarker: ein X um die Bildmitte. Art: HIT weiß, HEADSHOT gelb, KILL rot,
 ## HEADSHOT_KILL rot mit gelbem Ring. Ein stärkerer Marker wird nicht von einem schwächeren verdrängt.
+## Ein kritischer Treffer (crit) bekommt dazu vier pinke Striche zwischen den Armen des X.
 class HitMarker:
 	extends Control
 
@@ -910,6 +913,8 @@ class HitMarker:
 
 	## Art des gerade gezeigten Markers (NONE, wenn keiner zu sehen ist).
 	var kind: int = Kind.NONE
+	## Zeigt der Marker gerade einen kritischen Treffer?
+	var crit: bool = false
 	var _left: float = 0.0
 	var _duration: float = 0.1
 
@@ -917,12 +922,17 @@ class HitMarker:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		set_process(false)
 
-	## Zeigt einen Marker dieser Art.
-	func flash(new_kind: int) -> void:
+	## Zeigt einen Marker dieser Art. is_crit: Der Treffer war kritisch.
+	func flash(new_kind: int, is_crit: bool = false) -> void:
 		if new_kind < Kind.HIT or new_kind > Kind.HEADSHOT_KILL:
 			return
 		if is_active() and new_kind < kind:
+			# Der stärkere Marker bleibt, nimmt aber die Striche des kritischen Treffers mit.
+			if is_crit and not crit:
+				crit = true
+				queue_redraw()
 			return
+		crit = is_crit
 		kind = new_kind
 		_duration = DURATIONS[new_kind]
 		_left = _duration
@@ -937,6 +947,7 @@ class HitMarker:
 	func clear() -> void:
 		_left = 0.0
 		kind = Kind.NONE
+		crit = false
 		set_process(false)
 		queue_redraw()
 
@@ -970,6 +981,12 @@ class HitMarker:
 			draw_line(unit * inner, unit * outer, color, width)
 		if kind == Kind.HEADSHOT_KILL:
 			draw_arc(Vector2.ZERO, outer + 6.0, 0.0, TAU, 28, Color(COL_YELLOW, color.a), 3.0)
+		if crit:
+			var pink: Color = Color(COL_PINK, color.a)
+			for dir: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				draw_line(dir * (outer - 5.5), dir * (outer + 5.5), ink, width + 2.0)
+			for dir: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+				draw_line(dir * (outer - 4.0), dir * (outer + 4.0), pink, width - 0.5)
 
 
 ## Hält die Banner-Plakette. Läuft auch bei pausiertem Baum und blendet die Meldung aus, solange
@@ -2210,18 +2227,21 @@ func _update_ammo_hints() -> void:
 
 func _on_bullet_hit(_zombie: Node3D, _damage: float, info: Dictionary) -> void:
 	var headshot: bool = bool(info.get("headshot", false))
-	hit_marker.flash(HitMarker.Kind.HEADSHOT if headshot else HitMarker.Kind.HIT)
+	hit_marker.flash(HitMarker.Kind.HEADSHOT if headshot else HitMarker.Kind.HIT, bool(info.get("crit", false)))
 
 
+## Der Kill-Marker gehört zu allem, was die Waffe in der Hand anrichtet (WEAPON_KILL_SOURCES):
+## Kugel, Flamme, Strahl, eigene Explosion und Blitzsprung. Kameras, Minen, Brand und Gift
+## töten ohne Marker: Sie treffen, wohin der Spieler nicht zielt.
 func _on_zombie_killed(zombie: Node3D, info: Dictionary) -> void:
-	var by_bullet: bool = str(info.get("source", "")) == "bullet"
+	var by_weapon: bool = WEAPON_KILL_SOURCES.has(str(info.get("source", "")))
 	var headshot: bool = bool(info.get("headshot", false))
 	var is_elite: bool = is_instance_valid(zombie) and str(zombie.get("zombie_type")) == "elite"
-	if by_bullet:
-		hit_marker.flash(HitMarker.Kind.HEADSHOT_KILL if headshot else HitMarker.Kind.KILL)
+	if by_weapon:
+		hit_marker.flash(HitMarker.Kind.HEADSHOT_KILL if headshot else HitMarker.Kind.KILL, bool(info.get("crit", false)))
 	if is_elite:
 		_show_kill_text("ELITE ERLEDIGT!", COL_YELLOW)
-	elif by_bullet and headshot:
+	elif by_weapon and headshot:
 		_show_kill_text("KOPFSCHUSS!", COL_ORANGE)
 
 

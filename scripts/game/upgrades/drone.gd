@@ -36,6 +36,9 @@ const OFFSET_RIGHT: float = 2.0
 ## den Spieler herum. Nach SLOTS_PER_SIDE Paaren beginnt ein weiterer, größerer Ring.
 const SLOT_ANGLE_STEP: float = 0.66
 const SLOTS_PER_SIDE: int = 4
+## Jeder äußere Ring beginnt so viele Schritte weiter hinten: Der erste Platz eines Rings läge
+## sonst in der Lücke zwischen dem ersten und zweiten Paar und damit in den oberen Bildecken.
+const OUTER_RING_SKIP: float = 1.0
 const RING_RADIUS_STEP: float = 1.1
 const SLOT_HEIGHT_STEP: float = 0.3
 const RING_HEIGHT_STEP: float = 0.4
@@ -141,8 +144,12 @@ static func slot_offset(index: int) -> Vector3:
 	var in_ring: int = pair % SLOTS_PER_SIDE
 	var base: Vector2 = Vector2(OFFSET_RIGHT, OFFSET_FORWARD)
 	# Winkel zur Blickrichtung: 0 = genau vorn, positiv = nach rechts. Jeder weitere Ring ist um
-	# einen halben Schritt verdreht, damit seine Drohnen in den Lücken des inneren stehen.
-	var angle: float = side * (atan2(base.x, base.y) + (float(in_ring) + 0.5 * float(ring)) * SLOT_ANGLE_STEP)
+	# einen halben Schritt verdreht, damit seine Drohnen in den Lücken des inneren stehen, und
+	# beginnt erst hinter dem Bildrand (OUTER_RING_SKIP): Im Bild steht nur das erste Paar.
+	var steps: float = float(in_ring)
+	if ring > 0:
+		steps += 0.5 * float(ring) + OUTER_RING_SKIP
+	var angle: float = side * (atan2(base.x, base.y) + steps * SLOT_ANGLE_STEP)
 	var radius: float = base.length() + float(ring) * RING_RADIUS_STEP
 	var height: float = float(in_ring % 3) * SLOT_HEIGHT_STEP + float(ring) * RING_HEIGHT_STEP
 	return Vector3(sin(angle) * radius, height, cos(angle) * radius)

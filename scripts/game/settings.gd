@@ -91,6 +91,10 @@ static var fps_limit: int = 0
 static var render_scale: float = 1.0
 static var msaa: int = 0
 static var graphics_driver: int = DRIVER_SAFE
+## Darf save() die Dateien des Nutzers schreiben? Werkzeuge mit Bildschirm (Aufnahme, Messung)
+## setzen das zuerst auf false: Sie bedienen auch das Einstellungs-Menü, und das speichert beim
+## Schließen. Gelesen wird weiter.
+static var write_enabled: bool = true
 static var show_fps: bool = false
 static var _loaded: bool = false
 
@@ -261,9 +265,10 @@ static func apply_audio() -> void:
 	AudioBuses.set_bus_level(AudioBuses.SFX, sfx_volume)
 
 
-## Speichert in die Dateien des Nutzers (Einstellungen und Startdatei). Headless passiert nichts.
+## Speichert in die Dateien des Nutzers (Einstellungen und Startdatei). Headless passiert nichts,
+## und nichts, solange ein Werkzeug das Schreiben mit write_enabled = false gesperrt hat.
 static func save() -> void:
-	if _uses_user_file():
+	if write_enabled and _uses_user_file():
 		save_to(PATH)
 		save_start_to(START_PATH)
 

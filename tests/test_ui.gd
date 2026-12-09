@@ -434,6 +434,27 @@ func _test_hud() -> void:
 	_equal(int(marker.get("kind")), 3, "Kill-Marker bleibt trotz nachfolgendem Treffer.")
 	_check(_label(hud, "kill_label").visible, "KOPFSCHUSS-Text erscheint.")
 	_equal(_label(hud, "kill_label").text, "KOPFSCHUSS!", "Text beim Kopfschuss-Kill.")
+	# Der Kill-Marker kommt bei allem, was die Waffe anrichtet, nicht bei Kameras, Minen, Brand, Gift.
+	for source: String in ["flame", "beam", "explosion", "lightning"]:
+		marker.call("clear")
+		_events.emit_signal("zombie_killed", null, {"source": source})
+		_equal(int(marker.get("kind")), 2, "Kill-Marker bei einem Kill durch %s." % source)
+	for source: String in ["drone", "cam_tele", "mine", "burn", "poison", "disco", "thorns"]:
+		marker.call("clear")
+		_events.emit_signal("zombie_killed", null, {"source": source})
+		_equal(int(marker.get("kind")), -1, "Kein Kill-Marker bei einem Kill durch %s." % source)
+	# Kritischer Treffer: derselbe Marker mit pinken Strichen. Ein Kill danach behält sie nur, wenn
+	# er selbst kritisch war, ein schwächerer kritischer Treffer gibt sie dem stärkeren Marker mit.
+	marker.call("clear")
+	_events.emit_signal("bullet_hit", null, 60.0, {"source": "bullet", "headshot": false, "crit": true})
+	_check(int(marker.get("kind")) == 0 and bool(marker.get("crit")), "Ein kritischer Treffer zeigt den Marker mit Strichen.")
+	_events.emit_signal("bullet_hit", null, 20.0, {"source": "bullet", "headshot": false, "crit": false})
+	_check(not bool(marker.get("crit")), "Der nächste gewöhnliche Treffer zeigt keine Striche mehr.")
+	_events.emit_signal("zombie_killed", null, {"source": "bullet", "headshot": false, "crit": false})
+	_events.emit_signal("bullet_hit", null, 60.0, {"source": "bullet", "headshot": false, "crit": true})
+	_check(int(marker.get("kind")) == 2 and bool(marker.get("crit")), "Kill und kritischer Treffer im selben Schuss: Kill-Marker mit Strichen.")
+	marker.call("clear")
+	_check(int(marker.get("kind")) == -1 and not bool(marker.get("crit")), "Nach dem Ausblenden ist der Marker leer.")
 
 	# Interaktions-Hinweis: die Texte der Türen (door.gd) mit allen vier Räumen und ihren Preisen.
 	_events.emit_signal("interact_prompt_changed", "E – Backstage öffnen (750)")

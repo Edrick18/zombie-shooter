@@ -38,7 +38,7 @@ const WAVE_BANNERS: Array[String] = [
 	"Welle %d – Applaus für die Untoten!",
 	"Welle %d – Jetzt geht es um alles!",
 ]
-const BANNER_WAVE_CLEARED: String = "Welle %d überstanden! +%d Leben"
+const BANNER_WAVE_CLEARED: String = "Welle %d überstanden! +%d Leben, +%d Material"
 const BANNER_ELITE: String = "Stargast im Anmarsch – mit Geschenk!"
 
 ## false: Der Countdown läuft nicht, also beginnt keine Welle von selbst (für Tests).
@@ -191,7 +191,7 @@ func _finish_wave() -> void:
 	Events.wave_cleared.emit(current_wave)
 	if is_instance_valid(Game.player) and Game.player.has_method("heal"):
 		Game.player.call("heal", Balance.WAVE_END_HEAL)
-	Events.banner.emit(BANNER_WAVE_CLEARED % [current_wave, roundi(Balance.WAVE_END_HEAL)])
+	Events.banner.emit(BANNER_WAVE_CLEARED % [current_wave, roundi(Balance.WAVE_END_HEAL), Balance.MATERIAL_PER_WAVE])
 	_begin_countdown(Balance.INTERMISSION_SECONDS)
 
 

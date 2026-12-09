@@ -2455,7 +2455,7 @@ möglich, von Anfang an frei (`UnlockDefs.START`), Verkaufswert wie die anderen 
 - Nichts davon ist von einem Menschen gespielt oder angehört. Balance der festen Kamerawerte, der
   neuen Waffen, der Paketpreise und der Kisten-Mischung mit 64 Gegenständen ist nur gerechnet.
 - Zwei Quotenhammer beidhändig sind weiter stärker als jede Zweihandwaffe.
-- Ab der neunten Kamera ragen Kameras in die oberen Bildecken.
+- Ab der neunten Kamera ragen Kameras in die oberen Bildecken. (Behoben, siehe 30.2.)
 - Abschnitt 13.2 (Baum in `main.gd`), 13.6 und 21 sind älter als dieser Stand: Bei Widerspruch
   gelten 22 bis 24.
 
@@ -2775,7 +2775,7 @@ Kistenkarten (Karte 470 px hoch, Hinweis „Kommt kaputt in die Ablage · Repara
 - Kamera-Wackeln (`player.add_camera_shake`, Stärke `CAMERA_SHAKE_STRENGTH`): höchstens 1,15 Grad,
   nach etwa 0,3 s weg, `get_aim_direction()` rechnet es heraus.
 - Offen im HUD: eine eigene Marke für kritische Treffer und die Kill-Marke bei Kills durch Flamme,
-  Strahl, eigene Explosionen und Blitzsprünge.
+  Strahl, eigene Explosionen und Blitzsprünge. (Beides gebaut, siehe 30.1.)
 
 ### 27.6 Ton (`scripts/game/audio/*`, `tools/make_sounds.py`, `tools/make_music.py`)
 
@@ -2811,7 +2811,7 @@ Kistenkarten (Karte 470 px hoch, Hinweis „Kommt kaputt in die Ablage · Repara
 
 - Nichts davon ist von einem Menschen gespielt oder angehört. Material-Zahlen, Paketpreise und
   alle Lautstärken sind nur gerechnet.
-- Das Banner am Wellenende nennt das Material nicht (die Anzeige im HUD zeigt „+2“).
+- Das Banner am Wellenende nennt das Material nicht (die Anzeige im HUD zeigt „+2“). (Behoben, siehe 30.3.)
 - Beim Verschrotten erklingen Zerknüllen und Klimpern gleichzeitig.
 
 ## 28. Bildrate: Messlatte, Engpässe, Änderungen (Stand 2026-11-22)
@@ -2966,3 +2966,53 @@ anfasst. Nicht untersucht, welche.
 Geprüft mit der EXE: Mit Startdatei `opengl3` meldet das Protokoll den OpenGL-Treiber (Vorwärmen
 15,2 s), ohne Datei ANGLE (0,4 s). `settings.cfg` und `progress.cfg` des Nutzers blieben dabei
 unverändert, die Startdatei der Probe ist wieder gelöscht.
+
+## 30. Feinschliff: Treffermarker, Kamera-Plätze, Banner, Werkzeuge (Stand 2026-12-09)
+
+Behebt die offenen Punkte aus 24.7, 27.5 und 27.8. Wo diese widersprechen, gilt dieser Abschnitt.
+
+### 30.1 Treffermarker (`hud.gd`)
+
+- Der Kill-Marker kommt bei jedem Kill, den die Waffe in der Hand anrichtet:
+  `WEAPON_KILL_SOURCES` = `bullet`, `flame`, `beam`, `explosion`, `lightning`. Vorher nur bei
+  `bullet`: Flammenwerfer und Strahl zeigten ihn nur für den ersten Zombie je Stoß, Raketen und
+  Blitzsprünge nie. Kameras, Minen, Brand, Gift, Discokugel und Kaktus töten weiter ohne Marker.
+- „KOPFSCHUSS!“ erscheint bei jedem Waffen-Kill mit `headshot`.
+- Kritischer Treffer: `HitMarker.flash(kind, is_crit)` und das Feld `crit`. Der Marker bekommt vier
+  pinke Striche zwischen den Armen des X. Ein stärkerer Marker, der schon steht, übernimmt die
+  Striche eines schwächeren kritischen Treffers (Kill und Treffer desselben Schusses).
+  `Kind` und seine Zahlen sind unverändert.
+
+### 30.2 Kamera-Plätze (`drone.gd`, `Drone.slot_offset`)
+
+- Jeder äußere Ring beginnt `OUTER_RING_SKIP` (1,0) Schritte weiter hinten. Der neunte und zehnte
+  Platz lagen vorher bei 56 Grad neben der Blickrichtung und 0,4 m höher, also in den oberen
+  Bildecken. Jetzt stehen sie bei 94 Grad.
+- Im Bild steht damit nur das erste Paar (38 Grad). Alle weiteren Plätze liegen mindestens
+  75 Grad neben der Blickrichtung, außerhalb des Sichtfelds auch bei 110 Grad (halbe Breite
+  68,5 Grad bei 16:9).
+- Die ersten 24 Plätze liegen mindestens 1,0 m auseinander (Test `_test_camera_slots`).
+
+### 30.3 Banner am Wellenende (`wave_manager.gd`)
+
+`BANNER_WAVE_CLEARED` = „Welle %d überstanden! +%d Leben, +%d Material“ mit
+`Balance.MATERIAL_PER_WAVE`.
+
+### 30.4 Werkzeuge schreiben keine Einstellungen (`settings.gd`, `tests/*`)
+
+- Fund: `capture_game.gd` öffnet für das Bild 10b das Einstellungs-Menü. Das Menü speichert beim
+  Schließen, also schrieb jede Aufnahme `settings.cfg` neu (inhaltlich gleich) und legte seit
+  Abschnitt 29 eine `start.cfg` an.
+- `Settings.write_enabled` (statisch, Vorgabe `true`): Bei `false` tut `Settings.save()` nichts.
+  Gelesen wird weiter. `capture_game.gd`, `perf_game.gd` und `perf_late.gd` setzen es gleich nach
+  `Game.progress_file_enabled = false`. Wer mit Bildschirm probt, tut beides.
+- `test_settings_shaders.gd` prüft die Vorgabe und dass die drei Werkzeuge die Sperre setzen.
+
+### 30.5 Nicht geändert
+
+- Die Karte im Rucksack steht ganz rechts im vollen Raster weiter links neben dem Gegenstand
+  (25.4): Rechts fehlen 24 Punkte Breite, und `test_backpack_screen.gd` verlangt die linke Seite.
+  Das ist das übliche Verhalten eines Hinweisfelds, keine Schwäche mehr.
+- Beim Verschrotten erklingen Zerknüllen und Klimpern weiter gleichzeitig (27.8): Erst anhören.
+- Balance: nichts angefasst. Zwei Quotenhammer beidhändig, Sprinten rückwärts und die
+  großzügigen Punkte warten auf die Rückmeldung nach dem Probespielen.
