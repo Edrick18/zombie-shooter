@@ -40,6 +40,9 @@ const WAVE_BANNERS: Array[String] = [
 ]
 const BANNER_WAVE_CLEARED: String = "Welle %d überstanden! +%d Leben, +%d Material"
 const BANNER_ELITE: String = "Stargast im Anmarsch – mit Geschenk!"
+const BANNER_BOSS_WAVE: String = "Welle %d – Der Einheizer heizt dem Saal ein!"
+const BANNER_BOSS: String = "Der Einheizer kommt auf die Bühne!"
+const BANNER_BOSS_SUMMON: String = "Der Einheizer ruft: „Applaus!“ – Nachschub!"
 
 ## false: Der Countdown läuft nicht, also beginnt keine Welle von selbst (für Tests).
 ## Eine mit start_wave begonnene Welle läuft trotzdem ganz normal bis wave_cleared.
@@ -68,6 +71,7 @@ func _ready() -> void:
 	Events.run_started.connect(_on_run_started)
 	Events.zombie_killed.connect(_on_zombie_killed)
 	Events.game_over.connect(_on_game_over)
+	Events.boss_summoned.connect(_on_boss_summoned)
 
 
 func _process(delta: float) -> void:
@@ -127,6 +131,8 @@ func get_countdown() -> float:
 func get_wave_banner(wave: int) -> String:
 	if WAVE_BANNERS_SPECIAL.has(wave):
 		return String(WAVE_BANNERS_SPECIAL[wave])
+	if WavePlan.is_boss_wave(wave):
+		return BANNER_BOSS_WAVE % wave
 	return WAVE_BANNERS[posmod(wave, WAVE_BANNERS.size())] % wave
 
 
@@ -175,6 +181,18 @@ func _on_zombie_killed(zombie: Node3D, _info: Dictionary) -> void:
 	_count_down_one()
 
 
+## Der Boss ruft Verstärkung: Sprinter, die als Nächste erscheinen und zur Welle zählen.
+func _on_boss_summoned(count: int) -> void:
+	if not is_wave_active or count <= 0:
+		return
+	for i: int in count:
+		_queue.push_front(WavePlan.TYPE_SPRINTER)
+	zombies_left += count
+	_spawn_timer = 0.0
+	Events.zombies_left_changed.emit(zombies_left)
+	Events.banner.emit(BANNER_BOSS_SUMMON)
+
+
 ## Ein Zombie der Welle ist erledigt: Zahl senken, melden, bei 0 die Welle beenden.
 func _count_down_one() -> void:
 	zombies_left = maxi(0, zombies_left - 1)
@@ -220,6 +238,8 @@ func _spawn_next() -> void:
 	})
 	if type == WavePlan.TYPE_ELITE:
 		Events.banner.emit(BANNER_ELITE)
+	elif type == WavePlan.TYPE_BOSS:
+		Events.banner.emit(BANNER_BOSS)
 
 
 func _alive_count() -> int:
@@ -277,7 +297,12 @@ func _rescue(index: int) -> void:
 	var zombie: Node3D = entry["zombie"]
 	entry["rescues"] = int(entry["rescues"]) + 1
 	var target: Variant = _rescue_position(zombie.global_position)
-	if int(entry["rescues"]) > Balance.ZOMBIE_STUCK_MAX_RESCUES or target == null or not zombie.has_method("teleport_to"):
+	# Der Boss verschwindet nie: Er wird nur versetzt, notfalls immer wieder.
+	var is_boss: bool = str(zombie.get("zombie_type")) == WavePlan.TYPE_BOSS
+	if is_boss and target == null:
+		entry["still"] = 0.0
+		return
+	if (not is_boss and int(entry["rescues"]) > Balance.ZOMBIE_STUCK_MAX_RESCUES) or target == null or not zombie.has_method("teleport_to"):
 		_tracked.remove_at(index)
 		zombie.set_meta("wave_spawn", false)
 		_remove_zombie(zombie)

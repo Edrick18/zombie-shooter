@@ -81,6 +81,10 @@ const SHIELD_COLOR: Color = COL_CYAN
 ## Anzeige der Ausweichsprünge (Notausgang): Größe eines Kästchens und Taste.
 const DASH_PIP_SIZE: Vector2 = Vector2(26.0, 14.0)
 const DASH_KEY_TEXT: String = "Q"
+## Lebensbalken des Bosses oben in der Mitte (Abschnitt 36): Breite und Nachlauf des hellen
+## Anteils in Balkenlängen je Sekunde.
+const BOSS_BAR_WIDTH: float = 520.0
+const BOSS_BAR_GHOST_SPEED: float = 0.35
 const BANNER_HOLD: float = 1.7
 const BANNER_HOLD_BUSY: float = 0.9
 const BANNER_MAX_QUEUE: int = 5
@@ -1095,6 +1099,11 @@ var countdown_label: Label
 var vignette: TextureRect
 ## FPS-Anzeige unten in der Mitte (nur sichtbar, wenn in den Einstellungen eingeschaltet).
 var fps_label: FpsLabel
+## Lebensbalken des Bosses mit seinem Namen, nur sichtbar, solange er lebt.
+var boss_box: Control
+var boss_label: Label
+var boss_bar: SlantBar
+var _boss: Node3D = null
 
 var _center: Control
 var _time: float = 0.0
@@ -1146,6 +1155,7 @@ func _process(delta: float) -> void:
 	_flush_point_gain()
 	_tick_reload(delta)
 	_tick_vignette(delta)
+	_tick_boss_bar(delta)
 	if reload_hint_label.visible:
 		reload_hint_label.modulate.a = 0.6 + 0.4 * sin(_time * 11.0)
 	if _low_hp:
@@ -1201,6 +1211,7 @@ func _build() -> void:
 	_build_prompt()
 	_build_buff_bar()
 	_build_countdown()
+	_build_boss_bar()
 	_build_banner()
 	_build_fps()
 
@@ -1583,6 +1594,57 @@ func _build_countdown() -> void:
 	countdown_box.add_child(countdown_label)
 
 
+func _build_boss_bar() -> void:
+	boss_box = Control.new()
+	boss_box.name = "Boss"
+	boss_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	anchor_box(boss_box, Vector2(0.5, 0.0), Vector2(-BOSS_BAR_WIDTH * 0.5, 12.0), Vector2(BOSS_BAR_WIDTH, 66.0))
+	boss_box.visible = false
+	root.add_child(boss_box)
+	boss_label = make_label("", 24, COL_YELLOW, true)
+	boss_label.name = "Name"
+	boss_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	anchor_box(boss_label, Vector2.ZERO, Vector2(0.0, 0.0), Vector2(BOSS_BAR_WIDTH, 32.0))
+	boss_box.add_child(boss_label)
+	boss_bar = SlantBar.new()
+	boss_bar.name = "Bar"
+	boss_bar.slant = 14.0
+	boss_bar.fill_color = COL_PINK
+	anchor_box(boss_bar, Vector2.ZERO, Vector2(0.0, 36.0), Vector2(BOSS_BAR_WIDTH, 28.0))
+	boss_box.add_child(boss_bar)
+
+
+## Der Boss ist erschienen: Balken mit seinem Namen zeigen.
+func _show_boss(boss: Node3D) -> void:
+	_boss = boss
+	boss_label.text = String(Balance.ZOMBIE_TYPES["boss"]["name"]).to_upper()
+	boss_bar.ratio = 1.0
+	boss_bar.ghost_ratio = 1.0
+	boss_box.visible = true
+
+
+func _hide_boss() -> void:
+	_boss = null
+	boss_box.visible = false
+
+
+## Füllstand nachführen. Der helle Anteil läuft langsam hinterher und zeigt den letzten Schaden.
+func _tick_boss_bar(delta: float) -> void:
+	if not boss_box.visible:
+		return
+	if not is_instance_valid(_boss) or _boss.is_queued_for_deletion() or bool(_boss.get("is_dead")):
+		_hide_boss()
+		return
+	var ratio: float = float(_boss.get("hp")) / maxf(float(_boss.get("max_hp")), 0.001)
+	boss_bar.ratio = ratio
+	boss_bar.ghost_ratio = maxf(boss_bar.ratio, boss_bar.ghost_ratio - BOSS_BAR_GHOST_SPEED * delta)
+
+
+func _on_zombie_spawned(zombie: Node3D) -> void:
+	if is_instance_valid(zombie) and str(zombie.get("zombie_type")) == "boss":
+		_show_boss(zombie)
+
+
 func _build_fps() -> void:
 	fps_label = FpsLabel.new()
 	fps_label.name = "Fps"
@@ -1638,12 +1700,14 @@ func _connect_events() -> void:
 	Events.synergy_unlocked.connect(_on_synergy_unlocked)
 	Events.interact_prompt_changed.connect(_on_interact_prompt_changed)
 	Events.chest_dropped.connect(_on_chest_dropped)
+	Events.zombie_spawned.connect(_on_zombie_spawned)
 
 
 # --- Zustand auf Anfang ---------------------------------------------------------------
 
 func _reset() -> void:
 	pointers.clear()
+	_hide_boss()
 	if _banner_tween != null and _banner_tween.is_valid():
 		_banner_tween.kill()
 	_banner_queue.clear()
@@ -2252,10 +2316,13 @@ func _on_bullet_hit(_zombie: Node3D, _damage: float, info: Dictionary) -> void:
 func _on_zombie_killed(zombie: Node3D, info: Dictionary) -> void:
 	var by_weapon: bool = WEAPON_KILL_SOURCES.has(str(info.get("source", "")))
 	var headshot: bool = bool(info.get("headshot", false))
-	var is_elite: bool = is_instance_valid(zombie) and str(zombie.get("zombie_type")) == "elite"
+	var type: String = str(zombie.get("zombie_type")) if is_instance_valid(zombie) else ""
 	if by_weapon:
 		hit_marker.flash(HitMarker.Kind.HEADSHOT_KILL if headshot else HitMarker.Kind.KILL, bool(info.get("crit", false)))
-	if is_elite:
+	if type == "boss":
+		_hide_boss()
+		_show_kill_text("EINHEIZER ERLEDIGT!", COL_PINK)
+	elif type == "elite":
 		_show_kill_text("ELITE ERLEDIGT!", COL_YELLOW)
 	elif by_weapon and headshot:
 		_show_kill_text("KOPFSCHUSS!", COL_ORANGE)
@@ -2532,6 +2599,7 @@ func _on_run_started() -> void:
 
 func _on_game_over(_stats: Dictionary) -> void:
 	pointers.clear()
+	_hide_boss()
 	# Unter dem Game-Over-Bildschirm bleibt nur der ruhige Teil des HUD stehen.
 	_center.visible = false
 	prompt_panel.visible = false

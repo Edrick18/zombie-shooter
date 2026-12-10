@@ -929,6 +929,23 @@ func _test_look_keeps_seed() -> void:
 	_game.set("player", _player)
 
 
+## Liegen alle Dreiecke eines flachen Netzes so, dass man sie von oben sieht? Godot zeigt die Seite,
+## von der aus die Ecken im Uhrzeigersinn laufen.
+func _faces_up(mesh: ArrayMesh) -> bool:
+	var arrays: Array = mesh.surface_get_arrays(0)
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var seen: int = 0
+	for i: int in range(0, indices.size(), 3):
+		var first: Vector3 = points[indices[i]]
+		var up: float = (points[indices[i + 1]] - first).cross(points[indices[i + 2]] - first).y
+		if up > 0.000001:
+			return false
+		if up < -0.000001:
+			seen += 1
+	return seen > 0
+
+
 ## Bodenschatten (Abschnitt 32): Jeder Zombie hat eine flache Scheibe unter den Füßen, alle
 ## teilen sich ein Netz, die Größe folgt dem Körper, beim Tod verschwindet sie.
 func _test_ground_shadow() -> void:
@@ -960,6 +977,7 @@ func _test_ground_shadow() -> void:
 		if index >= 0 and colors[index].a > 0.001:
 			rim_clear = false
 	_check(rim_clear and colors[0].a > 0.3 and colors[0].a < 0.8, "Der Schatten ist in der Mitte dunkel und läuft am Rand ganz aus.")
+	_check(_faces_up(small.mesh as ArrayMesh), "Der Schatten zeigt nach oben, sonst ist er von oben unsichtbar.")
 	walker.call("take_damage", 9999.0, {"source": "bullet", "headshot": false, "weapon_id": "pistol"})
 	_check(bool(walker.get("is_dead")) and not small.visible, "Mit dem Tod verschwindet der Schatten.")
 	_check(big.visible or not elite.is_on_floor(), "Der Schatten der lebenden Elite bleibt.")

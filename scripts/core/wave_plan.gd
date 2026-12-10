@@ -8,12 +8,38 @@ const Balance := preload("res://scripts/core/balance.gd")
 const TYPE_WALKER: String = "walker"
 const TYPE_SPRINTER: String = "sprinter"
 const TYPE_ELITE: String = "elite"
+const TYPE_BOSS: String = "boss"
 
 
-## Zombies der Welle ohne Elite: 6 + 4 * Welle.
+## Zombies der Welle ohne Elite und Boss: 6 + 4 * Welle, in einer Boss-Welle nur
+## Balance.BOSS_WAVE_NORMAL_SHARE davon (kaufmännisch gerundet).
 static func normal_count(wave: int) -> int:
 	var w: int = maxi(wave, 1)
-	return Balance.WAVE_BASE_COUNT + Balance.WAVE_COUNT_PER_WAVE * w
+	var count: int = Balance.WAVE_BASE_COUNT + Balance.WAVE_COUNT_PER_WAVE * w
+	if is_boss_wave(w):
+		return roundi(float(count) * Balance.BOSS_WAVE_NORMAL_SHARE)
+	return count
+
+
+## Ist das eine Boss-Welle (jede Balance.BOSS_WAVE_EVERY-te)?
+static func is_boss_wave(wave: int) -> bool:
+	var w: int = maxi(wave, 1)
+	return w % Balance.BOSS_WAVE_EVERY == 0
+
+
+## Anzahl Bosse der Welle (0 oder 1).
+static func boss_count(wave: int) -> int:
+	return 1 if is_boss_wave(wave) else 0
+
+
+## Der wievielte Auftritt des Bosses das ist (Welle 5 = 1, Welle 10 = 2), mindestens 1.
+static func boss_appearance(wave: int) -> int:
+	return maxi(1, maxi(wave, 1) / Balance.BOSS_WAVE_EVERY)
+
+
+## So viele Sprinter ruft der Boss dieser Welle je Mal.
+static func summon_count(wave: int) -> int:
+	return Balance.BOSS_SUMMON_COUNT + Balance.BOSS_SUMMON_PER_APPEARANCE * (boss_appearance(wave) - 1)
 
 
 ## Sprinter-Anteil der Welle in Prozent (0, 20 oder 35).
@@ -32,16 +58,17 @@ static func walker_count(wave: int) -> int:
 
 
 ## Anzahl Elite-Zombies (zusätzlich zu normal_count): ab Welle 2 eine, ab 6 zwei, ab 10 drei.
+## In Boss-Wellen keine: Dort ist der Boss der Stargast.
 static func elite_count(wave: int) -> int:
-	return _step_value(Balance.ELITE_COUNT_STEPS, wave)
+	return 0 if is_boss_wave(wave) else _step_value(Balance.ELITE_COUNT_STEPS, wave)
 
 
-## Alle Zombies der Welle einschließlich Elite.
+## Alle Zombies der Welle einschließlich Elite und Boss (ohne die Verstärkung, die er ruft).
 static func total_count(wave: int) -> int:
-	return normal_count(wave) + elite_count(wave)
+	return normal_count(wave) + elite_count(wave) + boss_count(wave)
 
 
-## Geordnete Spawn-Liste der Welle mit den Typen "walker", "sprinter", "elite".
+## Geordnete Spawn-Liste der Welle mit den Typen "walker", "sprinter", "elite", "boss".
 ## Sprinter sind gleichmäßig zwischen die Schlurfer gestreut, Elite gleichmäßig über die Welle
 ## verteilt (eine Elite kommt in der Mitte, nie als Erste).
 static func spawn_list(wave: int) -> Array[String]:
@@ -58,6 +85,8 @@ static func spawn_list(wave: int) -> Array[String]:
 		while elites_placed < elites and i + 1 >= ((elites_placed + 1) * normals) / (elites + 1):
 			list.append(TYPE_ELITE)
 			elites_placed += 1
+	if is_boss_wave(wave):
+		list.insert(mini(Balance.BOSS_SPAWN_AFTER, list.size()), TYPE_BOSS)
 	return list
 
 
@@ -114,7 +143,10 @@ static func effect_factor(wave: int) -> float:
 
 ## Maximal-Leben eines Zombies dieses Typs in dieser Welle (Grundwert mal Lebens-Faktor).
 static func zombie_hp(type: String, wave: int) -> float:
-	return float(_type_def(type)["hp"]) * hp_factor(wave)
+	var hp: float = float(_type_def(type)["hp"]) * hp_factor(wave)
+	if type == TYPE_BOSS:
+		hp *= 1.0 + Balance.BOSS_HP_PER_APPEARANCE * float(boss_appearance(wave) - 1)
+	return hp
 
 
 ## Lauftempo eines Zombies dieses Typs in dieser Welle.

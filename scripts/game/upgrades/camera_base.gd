@@ -384,9 +384,10 @@ func _radius_of(zombie: Node3D) -> float:
 	return float(radius) if radius != null else Balance.ZOMBIE_RADIUS
 
 
-## Ist das ein Elite-Zombie?
+## Ist das ein Stargast (Elite oder Boss)?
 func _is_elite(zombie: Node3D) -> bool:
-	return String(zombie.get("zombie_type")) == "elite"
+	var type: String = String(zombie.get("zombie_type"))
+	return type == "elite" or type == "boss"
 
 
 ## Freie Sicht zwischen zwei Punkten? Nur die Welt (Lage 1) verdeckt. Ohne Physik-Welt: ja.

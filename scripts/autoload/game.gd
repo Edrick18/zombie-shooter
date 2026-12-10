@@ -691,8 +691,12 @@ func _on_zombie_damaged(_zombie: Node3D, _amount: float, info: Dictionary) -> vo
 
 func _on_zombie_killed(zombie: Node3D, info: Dictionary) -> void:
 	kills += 1
-	var is_elite: bool = is_instance_valid(zombie) and String(zombie.get("zombie_type")) == "elite"
-	var amount: int = Balance.POINTS_ELITE_KILL if is_elite else Balance.POINTS_KILL
+	var type: String = String(zombie.get("zombie_type")) if is_instance_valid(zombie) else ""
+	var amount: int = Balance.POINTS_KILL
+	if type == "elite":
+		amount = Balance.POINTS_ELITE_KILL
+	elif type == "boss":
+		amount = Balance.POINTS_BOSS_KILL
 	if bool(info.get("headshot", false)):
 		amount += Balance.POINTS_HEADSHOT_KILL_BONUS
 	add_points(amount)

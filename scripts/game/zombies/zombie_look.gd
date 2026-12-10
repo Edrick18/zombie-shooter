@@ -1,6 +1,6 @@
 extends RefCounted
 ## Modul: Zombies (scripts/game/zombies).
-## Aussehen der Zombies: Maße, Farben, Netze und Materialien der drei Typen. Nur statische
+## Aussehen der Zombies: Maße, Farben, Netze und Materialien der drei Typen und des Bosses. Nur statische
 ## Funktionen und Zwischenspeicher, kein Spielzustand. Benutzt wird das von zombie_body.gd.
 ##
 ## Die drei Figuren (eigene Entwürfe, passend zur Gameshow):
@@ -10,6 +10,8 @@ extends RefCounted
 ##             Sprechgarnitur mit Mikrofon-Bügel, helle Turnschuhe. Rennt vorgebeugt.
 ##   elite     "Showmaster": groß und breit, goldenes Glitzer-Jackett mit Schulterpolstern und
 ##             Frackschößen, Fliege, Krone, Mikrofon in der Faust. Leuchtet.
+##   boss      „Der Einheizer“: noch größer, weißes Streifenjackett, Zylinder, rote Nase, Megafon in
+##             der Faust, vor der Brust ein Schild mit „APPLAUS“. Leuchtet bläulich.
 ##
 ## Leistung: Jedes bewegliche Körperteil ist genau ein Netz mit einer Fläche. Die Farben stecken
 ## in den Ecken (Vertexfarben), deshalb braucht ein Zombie trotz vieler Farbtöne nur ein Material
@@ -61,6 +63,7 @@ const EYE_COLORS: Dictionary = {
 	"walker": Color(1.0, 0.86, 0.25),
 	"sprinter": Color(1.0, 1.0, 0.85),
 	"elite": Color(1.0, 0.12, 0.08),
+	"boss": Color(0.45, 1.0, 1.0),
 }
 
 ## Maße und Gang je Typ, alles Anteile der Körperhöhe bzw. Radiant.
@@ -108,6 +111,15 @@ const METRICS: Dictionary = {
 		"stride_base": 0.75, "stride_gain": 0.34, "max_step": 0.18, "stance": 0.6, "lift": 0.06, "bob": 0.014,
 		"sway": 0.03, "roll": 0.085, "twist": 0.16, "arm_rest": 0.12, "arm_swing": 0.3,
 		"elbow_rest": 0.55, "elbow_swing": 0.1, "arm_out": 0.4,
+	},
+	"boss": {
+		"hip_rest": 0.428, "hip_half": 0.084, "thigh": 0.2, "shin": 0.2, "ankle": 0.04,
+		"leg_r": 0.072, "arm_r": 0.062, "lean": -0.05, "run_lean": -0.03, "neck_drop": 0.15,
+		"neck_z": -0.015, "head_z": -0.015, "shoulder_half": 0.195, "chest_w": 0.175, "chest_d": 0.118,
+		"waist_w": 0.145, "upper_arm": 0.165, "forearm": 0.155, "hand": 0.072,
+		"stride_base": 0.7, "stride_gain": 0.34, "max_step": 0.17, "stance": 0.62, "lift": 0.05, "bob": 0.014,
+		"sway": 0.032, "roll": 0.085, "twist": 0.13, "arm_rest": 0.12, "arm_swing": 0.25,
+		"elbow_rest": 0.6, "elbow_swing": 0.1, "arm_out": 0.42,
 	},
 }
 
@@ -356,6 +368,16 @@ static func _palette(type: String, variant: int) -> Dictionary:
 			pal["shirt"] = Color(0.97, 0.97, 0.94)
 			pal["hair"] = Color(0.2, 0.1, 0.05)
 			pal["crown"] = Color(1.0, 0.92, 0.42)
+		"boss":
+			var accents: Array[Color] = [Color(0.93, 0.08, 0.14), Color(0.9, 0.08, 0.5), Color(0.96, 0.42, 0.04), Color(0.1, 0.6, 0.28)]
+			pal["skin"] = Color(0.5, 0.62, 0.92)
+			pal["cloth"] = Color(0.9, 0.88, 0.84)
+			pal["pants"] = Color(0.1, 0.09, 0.2)
+			pal["shoes"] = accents[variant]
+			pal["accent"] = accents[variant]
+			pal["shirt"] = Color(1.0, 0.82, 0.1)
+			pal["hair"] = Color(0.07, 0.05, 0.1)
+			pal["crown"] = Color(1.0, 0.86, 0.24)
 		_:
 			var skins: Array[Color] = [_shade(base, 1.3), Color(0.68, 0.76, 0.42), Color(0.46, 0.72, 0.58), Color(0.7, 0.8, 0.6)]
 			var jackets: Array[Color] = [Color(0.38, 0.52, 0.72), Color(0.68, 0.48, 0.28), Color(0.64, 0.42, 0.7), Color(0.8, 0.78, 0.66)]
@@ -436,6 +458,8 @@ static func _build_torso(type: String, variant: int, unit: float, m: Dictionary,
 			_detail_sprinter_torso(p, variant, m, pal)
 		"elite":
 			_detail_elite_torso(p, variant, m, pal)
+		"boss":
+			_detail_boss_torso(p, m, pal)
 		_:
 			_detail_walker_torso(p, variant, m, pal)
 	_trim_torso(type, p, variant, m, pal)
@@ -582,6 +606,8 @@ static func _build_head(type: String, variant: int, unit: float, pal: Dictionary
 				# Koteletten.
 				p.box(Vector3(side * 0.086, -0.02, -0.03), Vector3(0.014, 0.07, 0.034), pal["hair"])
 			_detail_elite_head(p, variant, pal)
+		"boss":
+			_boss_head(p, pal)
 		_:
 			# Runder Schädel, schief hängender Kiefer.
 			p.ball(Vector3(0.0, 0.006, 0.004), Vector3(0.09, 0.102, 0.098), skin)
@@ -674,6 +700,9 @@ static func _build_eyes(type: String, variant: int, unit: float) -> Part:
 		"elite":
 			for side: float in [-1.0, 1.0]:
 				p.ball(Vector3(side * 0.038, 0.024, -0.092), Vector3(0.022, 0.014, 0.01), Color.WHITE, Vector3(0.0, 0.0, side * 0.3))
+		"boss":
+			for side: float in [-1.0, 1.0]:
+				p.ball(Vector3(side * 0.037, 0.028, -0.092), Vector3(0.021, 0.021, 0.01), Color.WHITE)
 		_:
 			# Ein großes und ein kleines Auge: Der Kandidat hat schon bessere Tage gesehen.
 			var big: float = -1.0 if variant % 2 == 0 else 1.0
@@ -693,7 +722,7 @@ static func _build_upper_arm(type: String, variant: int, unit: float, m: Diction
 		"sprinter":
 			sleeve = pal["skin"]
 			cap = pal["skin"]
-		"elite":
+		"elite", "boss":
 			cap = pal["cloth_light"]
 		_:
 			# Variante 2: Der linke Ärmel ist abgerissen.
@@ -738,6 +767,16 @@ static func _build_forearm(type: String, variant: int, unit: float, m: Dictionar
 				var grip: Vector3 = wrist + Vector3(0.0, -hand * 0.5, -0.03)
 				p.tube(grip, 0.012, 0.012, 0.12, COLOR_INK, Vector3(PI * 0.5, 0.0, 0.0))
 				p.ball(grip + Vector3(0.0, 0.0, -0.075), Vector3.ONE * 0.03, COLOR_METAL)
+		"boss":
+			p.tube(Vector3(0.0, -length * 0.5, 0.0), radius * 0.88, radius, length, pal["cloth"])
+			p.tube(wrist + Vector3(0.0, 0.018, 0.0), radius * 1.06, radius * 1.06, 0.04, pal["accent"])
+			p.ball(wrist + Vector3(0.0, -hand * 0.45, 0.0), Vector3(radius * 1.2, hand * 0.62, radius * 1.32), skin)
+			if side > 0.0:
+				# Megafon in der rechten Faust, der Trichter zeigt nach vorn.
+				var grip: Vector3 = wrist + Vector3(0.0, -hand * 0.55, -0.05)
+				p.tube(grip + Vector3(0.0, 0.0, -0.075), 0.026, 0.085, 0.15, COLOR_TAG, Vector3(-PI * 0.5, 0.0, 0.0))
+				p.ring(grip + Vector3(0.0, 0.0, -0.152), 0.084, 0.008, pal["accent"], Vector3(PI * 0.5, 0.0, 0.0))
+				p.tube(grip + Vector3(0.0, 0.0, 0.03), 0.03, 0.03, 0.06, pal["accent"], Vector3(PI * 0.5, 0.0, 0.0))
 		_:
 			var torn: bool = variant == 2 and side < 0.0
 			var sleeve: Color = skin if torn else pal["cloth"]
@@ -790,7 +829,7 @@ static func _build_shin(type: String, variant: int, unit: float, m: Dictionary, 
 	var foot_turn: Basis = Basis.from_euler(Vector3(FOOT_TOE_UP, 0.0, 0.0))
 	var ankle_at: Vector3 = Vector3(0.0, -length, 0.0)
 	var foot_w: float = radius * 1.06
-	var foot_len: float = 0.085 if type != "elite" else 0.092
+	var foot_len: float = _foot_length(type)
 	p.ball(ankle_at + foot_turn * Vector3(0.0, -ankle * 0.45, -foot_len * 0.42), Vector3(foot_w, ankle * 0.6, foot_len),
 			pal["shoes"], Vector3(FOOT_TOE_UP, 0.0, 0.0))
 	match type:
@@ -799,8 +838,8 @@ static func _build_shin(type: String, variant: int, unit: float, m: Dictionary, 
 			p.tube(ankle_at + Vector3(0.0, 0.02, 0.0), radius * 0.86, radius * 0.9, 0.04, pal["shoes"])
 			p.box(ankle_at + foot_turn * Vector3(0.0, -ankle * 0.5, -foot_len * 0.5), Vector3(foot_w * 2.06, 0.012, foot_len * 1.1),
 					pal["accent"], Vector3(FOOT_TOE_UP, 0.0, 0.0))
-		"elite":
-			# Gamaschen über den weißen Schuhen.
+		"elite", "boss":
+			# Gamaschen über den Schuhen.
 			p.tube(ankle_at + Vector3(0.0, 0.024, 0.0), radius * 0.92, radius * 0.98, 0.05, pal["accent"])
 		_:
 			pass
@@ -852,6 +891,8 @@ static func _trim_torso(type: String, p: Part, variant: int, m: Dictionary, pal:
 			_trim_sprinter_torso(p, variant, m, pal)
 		"elite":
 			_trim_elite_torso(p, variant, m, pal)
+		"boss":
+			pass
 		_:
 			_trim_walker_torso(p, variant, m, pal)
 
@@ -1045,6 +1086,8 @@ static func _trim_head(type: String, p: Part, variant: int, pal: Dictionary) -> 
 			p.box(Vector3(0.0, 0.07, -0.0705), Vector3(0.06, 0.006, 0.006), skin_dark)
 			p.box(Vector3(0.0, -0.082, -0.088), Vector3(0.007, 0.02, 0.005), skin_dark)
 			p.box(Vector3(0.023, -0.05, -0.097), Vector3(0.016, 0.017, 0.004), COLOR_BRASS)
+		"boss":
+			pass
 		_:
 			# Augenringe, Nasenlöcher, mehr Zähne.
 			for side: float in [-1.0, 1.0]:
@@ -1090,6 +1133,11 @@ static func _trim_upper_arm(type: String, p: Part, variant: int, m: Dictionary, 
 				var angle: float = side * (0.35 + 0.55 * float(i % 3))
 				_on_limb(p, -length * (0.22 + 0.15 * float(i)), radius * 0.97, angle, Vector3(0.012, 0.012, 0.007),
 						pal["crown"] if i % 2 == 0 else Color(1.0, 0.98, 0.9), PI * 0.25)
+		"boss":
+			# Streifen auf dem Ärmel.
+			for i: int in 4:
+				_stripe(p, -length * 0.1, -length * 0.9, radius * 0.951 * 0.99, radius * 0.951 * 0.87,
+						PI * 0.5 * float(i) + 0.25 * side, 0.012, pal["accent"])
 		_:
 			var torn: bool = variant == 2 and side < 0.0
 			if torn:
@@ -1132,6 +1180,12 @@ static func _trim_forearm(type: String, p: Part, variant: int, m: Dictionary, pa
 				var flag: Vector3 = wrist + Vector3(0.0, -hand * 0.5, -0.096)
 				p.box(flag + Vector3(0.0, 0.0, 0.028), Vector3(0.05, 0.05, 0.026), pal["accent"])
 				p.box(flag + Vector3(0.0, 0.0, 0.028), Vector3(0.052, 0.013, 0.028), COLOR_TAG)
+		"boss":
+			for i: int in 4:
+				_stripe(p, -length * 0.08, -length * 0.82, radius * 0.951 * 0.99, radius * 0.951 * 0.89,
+						PI * 0.5 * float(i) + 0.25 * side, 0.012, pal["accent"])
+			for i: int in 3:
+				p.box(wrist + Vector3(float(i - 1) * 0.024, -hand * 0.85, -radius * 1.06), Vector3(0.017, 0.013, 0.013), pal["skin_dark"])
 		_:
 			# Daumen und dunkle Fingernägel.
 			p.box(wrist + Vector3(-side * radius * 1.0, -hand * 0.46, -0.008), Vector3(0.013, hand * 0.42, 0.014), pal["skin_dark"],
@@ -1159,7 +1213,7 @@ static func _trim_thigh(type: String, p: Part, variant: int, m: Dictionary, pal:
 			p.tube(Vector3(0.0, -length + 0.004, 0.0), radius * 0.92, radius * 0.92, 0.012, COLOR_INK)
 			p.ball(Vector3(0.0, -length + 0.004, -radius * 0.74), Vector3(radius * 0.8, 0.036, radius * 0.42), COLOR_INK)
 			p.ball(Vector3(0.0, -length + 0.004, -radius * 1.1), Vector3(radius * 0.4, 0.018, radius * 0.14), pal["accent"])
-		"elite":
+		"elite", "boss":
 			# Galonstreifen der Frackhose.
 			_stripe(p, -length * 0.04, -length * 0.96, radius * 0.951 * 0.995, radius * 0.951 * 0.825, side * PI * 0.5,
 					0.016, pal["accent"])
@@ -1179,7 +1233,7 @@ static func _trim_shin(type: String, p: Part, variant: int, m: Dictionary, pal: 
 	var radius: float = float(m["leg_r"]) * 0.8
 	var ankle_at: Vector3 = Vector3(0.0, -length, 0.0)
 	var foot_w: float = radius * 1.06
-	var foot_len: float = 0.085 if type != "elite" else 0.092
+	var foot_len: float = _foot_length(type)
 	var turn: Vector3 = Vector3(FOOT_TOE_UP, 0.0, 0.0)
 	var foot_turn: Basis = Basis.from_euler(turn)
 	match type:
@@ -1190,7 +1244,7 @@ static func _trim_shin(type: String, p: Part, variant: int, m: Dictionary, pal: 
 			p.tube(ankle_at + Vector3(0.0, 0.062, 0.0), radius * 0.82, radius * 0.9, 0.05, COLOR_TAG)
 			p.tube(ankle_at + Vector3(0.0, 0.074, 0.0), radius * 0.93, radius * 0.93, 0.009, pal["accent"])
 			_laces(p, ankle_at, foot_turn, turn, ankle, foot_len, foot_w, pal["accent"])
-		"elite":
+		"elite", "boss":
 			# Galonstreifen und schwarze Lackkappe an den Schuhen.
 			_stripe(p, -length * 0.04, -length * 0.84, radius * 0.951 * 0.99, radius * 0.951 * 0.785, side * PI * 0.5,
 					0.016, pal["accent"])
@@ -1219,3 +1273,119 @@ static func _laces(p: Part, ankle_at: Vector3, foot_turn: Basis, turn: Vector3, 
 		var off: float = (z + foot_len * 0.42) / foot_len
 		var y: float = -ankle * 0.45 + ankle * 0.6 * sqrt(maxf(1.0 - off * off, 0.0))
 		p.box(ankle_at + foot_turn * Vector3(0.0, y, z), Vector3(foot_w * 1.1, 0.006, 0.009), color, turn)
+
+
+## Länge des Schuhs als Anteil der Körperhöhe.
+static func _foot_length(type: String) -> float:
+	match type:
+		"elite":
+			return 0.092
+		"boss":
+			return 0.1
+		_:
+			return 0.085
+
+
+# --- Der Boss (Abschnitt 36) --------------------------------------------------------------------
+
+## Buchstaben für das Schild, je Zeile drei Punkte von links nach rechts.
+const SIGN_GLYPHS: Dictionary = {
+	"A": ["010", "101", "111", "101", "101"],
+	"P": ["110", "101", "110", "100", "100"],
+	"L": ["100", "100", "100", "100", "111"],
+	"U": ["101", "101", "101", "101", "111"],
+	"S": ["011", "100", "010", "001", "110"],
+}
+const SIGN_TEXT: String = "APPLAUS"
+## Kantenlänge eines Buchstaben-Punkts.
+const SIGN_DOT: float = 0.0116
+
+
+## Streifenjackett, gelbes Hemd, große Fliege, breiter Gürtel, Schulterpolster und das Schild.
+static func _detail_boss_torso(p: Part, m: Dictionary, pal: Dictionary) -> void:
+	var su: float = m["shoulder_up"]
+	var sh: float = m["shoulder_half"]
+	var ww: float = m["waist_w"]
+	var cd: float = m["chest_d"]
+	var ratio: float = cd / float(m["chest_w"])
+	var accent: Color = pal["accent"]
+	# Längsstreifen vorn und hinten, in Stücken, damit sie auf dem Rumpf aufliegen.
+	for face: float in [-1.0, 1.0]:
+		for x: float in [-0.105, -0.063, 0.063, 0.105]:
+			for i: int in 6:
+				_on_torso(p, m, x, su * (0.12 + 0.145 * float(i)), face, Vector3(0.016, su * 0.15, 0.008), accent, 0.0, 0.003)
+	for i: int in 6:
+		_on_torso(p, m, 0.0, su * (0.12 + 0.145 * float(i)), 1.0, Vector3(0.016, su * 0.15, 0.008), accent, 0.0, 0.003)
+	# Hemdbrust und Fliege.
+	p.box(Vector3(0.0, su * 0.84, -_front(m, su * 0.84) + 0.002), Vector3(0.085, su * 0.28, 0.018), pal["shirt"])
+	for side: float in [-1.0, 1.0]:
+		p.tube(Vector3(side * 0.046, su - 0.016, -cd - 0.018), 0.042, 0.008, 0.085, accent, Vector3(0.0, 0.0, side * PI * 0.5), 0.5, 4)
+		# Schulterpolster.
+		p.ball(Vector3(side * (sh + 0.004), su + 0.004, 0.0), Vector3(0.085, 0.052, 0.092), pal["cloth_light"])
+		p.ball(Vector3(side * (sh + 0.022), su + 0.012, 0.0), Vector3(0.056, 0.02, 0.098), accent)
+	p.ball(Vector3(0.0, su - 0.016, -cd - 0.022), Vector3(0.019, 0.022, 0.016), pal["crown"])
+	# Gürtel mit Schnalle.
+	p.tube(Vector3(0.0, 0.03, 0.0), ww + 0.008, ww + 0.012, 0.04, COLOR_INK, Vector3.ZERO, ratio)
+	p.box(Vector3(0.0, 0.03, -(ww * ratio + 0.016)), Vector3(0.07, 0.052, 0.012), pal["crown"])
+	_boss_sign(p, m, pal)
+
+
+## Das Schild vor der Brust: dunkle Tafel mit gelbem Rand an zwei Bändern, darauf „APPLAUS“.
+## Das Gesicht zeigt nach vorn (-Z): Von dort gesehen liegt +X links.
+static func _boss_sign(p: Part, m: Dictionary, pal: Dictionary) -> void:
+	var su: float = m["shoulder_up"]
+	var middle: float = su * 0.44
+	var dots: int = SIGN_TEXT.length() * 4 - 1
+	var width: float = float(dots) * SIGN_DOT
+	var z: float = -(_skin_z(m, middle, 0.0) + 0.016)
+	p.box(Vector3(0.0, middle, z + 0.006), Vector3(width + 0.034, 0.1, 0.01), pal["crown"])
+	p.box(Vector3(0.0, middle, z), Vector3(width + 0.014, 0.08, 0.008), COLOR_INK)
+	for side: float in [-1.0, 1.0]:
+		p.box(Vector3(side * 0.115, su * 0.76, -_skin_z(m, su * 0.76, 0.115) - 0.012), Vector3(0.012, su * 0.52, 0.008),
+				COLOR_INK, Vector3(0.0, 0.0, side * 0.16))
+	var left: float = width * 0.5
+	for letter: int in SIGN_TEXT.length():
+		var rows: Array = SIGN_GLYPHS[SIGN_TEXT[letter]]
+		for row: int in rows.size():
+			var line: String = rows[row]
+			# Nebeneinander liegende Punkte werden ein Balken.
+			var from: int = -1
+			for column: int in line.length() + 1:
+				var lit: bool = column < line.length() and line[column] == "1"
+				if lit and from < 0:
+					from = column
+				elif not lit and from >= 0:
+					var middle_column: float = float(letter * 4) + float(from + column) * 0.5
+					p.box(Vector3(left - middle_column * SIGN_DOT, middle + (2.0 - float(row)) * SIGN_DOT, z - 0.006),
+							Vector3(float(column - from) * SIGN_DOT, SIGN_DOT, 0.004), COLOR_TAG)
+					from = -1
+
+
+## Dicker Schädel mit breitem Grinsen, roter Nase, Tolle und Zylinder.
+static func _boss_head(p: Part, pal: Dictionary) -> void:
+	var skin: Color = pal["skin"]
+	var skin_dark: Color = pal["skin_dark"]
+	var accent: Color = pal["accent"]
+	p.ball(Vector3(0.0, 0.0, 0.004), Vector3(0.1, 0.104, 0.1), skin)
+	p.ball(Vector3(0.0, -0.058, -0.022), Vector3(0.078, 0.05, 0.072), skin)
+	# Breites Grinsen mit zwei Zahnreihen.
+	p.box(Vector3(0.0, -0.056, -0.088), Vector3(0.108, 0.042, 0.016), COLOR_MOUTH)
+	for i: int in 6:
+		var x: float = -0.04 + 0.016 * float(i)
+		p.box(Vector3(x, -0.043, -0.097), Vector3(0.012, 0.016, 0.006), COLOR_TEETH)
+		p.box(Vector3(x, -0.07, -0.097), Vector3(0.012, 0.012, 0.006), COLOR_TEETH)
+	# Rote Nase, Augenhöhlen, hochgezogene Brauen, rote Backen, Ohren.
+	p.ball(Vector3(0.0, -0.008, -0.108), Vector3(0.023, 0.023, 0.02), accent)
+	for side: float in [-1.0, 1.0]:
+		p.ball(Vector3(side * 0.037, 0.028, -0.078), Vector3(0.03, 0.03, 0.02), COLOR_MOUTH)
+		p.box(Vector3(side * 0.04, 0.064, -0.086), Vector3(0.052, 0.014, 0.02), pal["hair"], Vector3(0.0, 0.0, side * 0.45))
+		p.ball(Vector3(side * 0.068, -0.022, -0.064), Vector3(0.019, 0.015, 0.012), accent.lerp(skin, 0.35))
+		p.ball(Vector3(side * 0.1, 0.0, 0.006), Vector3(0.016, 0.032, 0.024), skin_dark)
+		p.ball(Vector3(side * 0.086, 0.026, 0.026), Vector3(0.026, 0.05, 0.06), pal["hair"])
+	p.ball(Vector3(0.0, 0.04, 0.048), Vector3(0.094, 0.066, 0.07), pal["hair"])
+	# Zylinder mit Hutband, leicht nach hinten gesetzt.
+	var lift: Vector3 = Vector3(-0.1, 0.0, 0.0)
+	p.tube(Vector3(0.0, 0.096, 0.012), 0.094, 0.094, 0.01, COLOR_INK, lift)
+	p.tube(Vector3(0.0, 0.133, 0.016), 0.062, 0.068, 0.072, COLOR_INK, lift)
+	p.tube(Vector3(0.0, 0.108, 0.0135), 0.065, 0.065, 0.016, accent, lift)
+

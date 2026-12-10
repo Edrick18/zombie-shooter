@@ -119,6 +119,11 @@ const ZOMBIE_TYPES: Dictionary = {
 		"name": "Elite", "hp": 400.0, "speed": 2.6, "damage": 35.0, "from_wave": 2,
 		"scale": 1.3, "color": Color(1.0, 0.8, 0.15), "glow": true,
 	},
+	# Der Boss (Abschnitt 36). Er kommt nur in Boss-Wellen, siehe BOSS_*.
+	"boss": {
+		"name": "Der Einheizer", "hp": 2000.0, "speed": 2.3, "damage": 45.0, "from_wave": 5,
+		"scale": 1.6, "color": Color(0.35, 0.55, 1.0), "glow": true,
+	},
 }
 ## Körpermaße bei Größe 1,0 (Elite: mal "scale"). Ursprung des Zombies sind die Füße.
 const ZOMBIE_HEIGHT: float = 1.8
@@ -168,6 +173,37 @@ const ZOMBIE_STUCK_ENGAGED_DISTANCE: float = 4.0
 const ZOMBIE_OUT_OF_WORLD_Y: float = -15.0
 ## Ersatz-Abstand zum Spieler (m), wenn es beim Umsetzen keinen Spawnpunkt gibt.
 const ZOMBIE_RESCUE_FALLBACK_DISTANCE: float = 8.0
+
+# --- Boss (Abschnitt 36) ---
+## Jede so vielte Welle ist eine Boss-Welle: der Boss, keine Elite, dazu nur dieser Anteil der
+## normalen Zombies. Der Boss erscheint nach BOSS_SPAWN_AFTER normalen Zombies.
+const BOSS_WAVE_EVERY: int = 5
+const BOSS_WAVE_NORMAL_SHARE: float = 0.5
+const BOSS_SPAWN_AFTER: int = 3
+## Je weiterem Auftritt so viel mehr Leben, zusätzlich zum Lebens-Faktor der Welle.
+const BOSS_HP_PER_APPEARANCE: float = 0.35
+## Radius der Kapsel (m): so breit wie das Navigationsnetz, das für die Elite gebacken wird.
+const BOSS_BODY_RADIUS: float = 0.5
+## Druckwelle: Der Boss holt aus (Ring am Boden), danach trifft sie alle am Boden im Radius.
+## Er beginnt sie, wenn der Spieler näher als TRIGGER ist. Springen oder Weglaufen weicht aus.
+const BOSS_STOMP_RADIUS: float = 5.0
+const BOSS_STOMP_TRIGGER: float = 4.5
+const BOSS_STOMP_WINDUP: float = 1.2
+const BOSS_STOMP_COOLDOWN: float = 7.0
+## Pause, bevor die erste Druckwelle nach dem Erscheinen kommen kann.
+const BOSS_STOMP_FIRST_DELAY: float = 3.0
+const BOSS_STOMP_DAMAGE: float = 40.0
+## Höchster Höhenunterschied (m), bei dem die Druckwelle noch trifft.
+const BOSS_STOMP_HEIGHT: float = 1.0
+## Bei diesen Anteilen seines Lebens ruft der Boss Verstärkung (Sprinter), je Auftritt mehr.
+const BOSS_SUMMON_AT: Array[float] = [0.66, 0.33]
+const BOSS_SUMMON_COUNT: int = 4
+const BOSS_SUMMON_PER_APPEARANCE: int = 2
+## So viel vom Rückstoß, der Verlangsamung und dem Brand wirkt beim Boss.
+const BOSS_KNOCKBACK_FACTOR: float = 0.15
+const SLOW_BOSS_FACTOR: float = 0.3
+const BURN_BOSS_FACTOR: float = 0.1
+const POINTS_BOSS_KILL: int = 600
 
 # --- Wellen ---
 ## Zombies je Welle ohne Elite: WAVE_BASE_COUNT + WAVE_COUNT_PER_WAVE * Welle.

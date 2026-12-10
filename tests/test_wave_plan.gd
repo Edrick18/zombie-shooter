@@ -10,6 +10,7 @@ var _failures := 0
 
 func _init() -> void:
 	_test_composition()
+	_test_boss_waves()
 	_test_order()
 	_test_hp_factor()
 	_test_walker_speed()
@@ -26,7 +27,7 @@ func _init() -> void:
 	quit(1 if _failures > 0 else 0)
 
 
-## Wellen 1, 2, 3, 6, 10, 15: Schlurfer, Sprinter, Elite laut Abschnitt 8.
+## Wellen 1, 2, 3, 6, 9, 11: Schlurfer, Sprinter, Elite laut Abschnitt 8 (Boss-Wellen: siehe unten).
 func _test_composition() -> void:
 	# Welle: [normale (6 + 4 * Welle), Sprinter, Elite]
 	var expected: Dictionary = {
@@ -34,8 +35,8 @@ func _test_composition() -> void:
 		2: [14, 0, 1],
 		3: [18, 4, 1],    # 20 % von 18 = 3,6 -> 4
 		6: [30, 11, 2],   # 35 % von 30 = 10,5 -> 11
-		10: [46, 16, 3],  # 35 % von 46 = 16,1 -> 16
-		15: [66, 23, 3],  # 35 % von 66 = 23,1 -> 23
+		9: [42, 15, 2],   # 35 % von 42 = 14,7 -> 15
+		11: [50, 18, 3],  # 35 % von 50 = 17,5 -> 18
 	}
 	for wave: int in expected:
 		var normals: int = int(expected[wave][0])
@@ -54,18 +55,20 @@ func _test_composition() -> void:
 	# Schwellen der Anteile und der Elite.
 	_check(WavePlan.sprinter_share_percent(2) == 0 and WavePlan.sprinter_share_percent(3) == 20 and WavePlan.sprinter_share_percent(5) == 20, "Sprinter ab Welle 3 mit 20 %.")
 	_check(WavePlan.sprinter_share_percent(6) == 35 and WavePlan.sprinter_share_percent(40) == 35, "Sprinter ab Welle 6 mit 35 %.")
-	_check(WavePlan.elite_count(1) == 0 and WavePlan.elite_count(5) == 1 and WavePlan.elite_count(9) == 2 and WavePlan.elite_count(30) == 3, "Elite: ab 2 eine, ab 6 zwei, ab 10 drei.")
-	# Jede Welle bis 30: Liste passt zu den Zählern und kennt nur die drei Typen.
+	_check(WavePlan.elite_count(1) == 0 and WavePlan.elite_count(4) == 1 and WavePlan.elite_count(9) == 2 and WavePlan.elite_count(31) == 3, "Elite: ab 2 eine, ab 6 zwei, ab 10 drei.")
+	# Jede Welle bis 30: Liste passt zu den Zählern und kennt nur die vier Typen.
 	for wave: int in range(1, 31):
 		var list: Array[String] = WavePlan.spawn_list(wave)
-		_check(list.size() == 6 + 4 * wave + WavePlan.elite_count(wave), "Welle %d: Gesamtzahl 6 + 4 * Welle + Elite." % wave)
-		_check(list.count("walker") + list.count("sprinter") + list.count("elite") == list.size(), "Welle %d: nur bekannte Typen." % wave)
+		_check(list.size() == WavePlan.total_count(wave), "Welle %d: Gesamtzahl wie total_count." % wave)
+		if not WavePlan.is_boss_wave(wave):
+			_check(list.size() == 6 + 4 * wave + WavePlan.elite_count(wave), "Welle %d: Gesamtzahl 6 + 4 * Welle + Elite." % wave)
+		_check(list.count("walker") + list.count("sprinter") + list.count("elite") + list.count("boss") == list.size(), "Welle %d: nur bekannte Typen." % wave)
 		_check(list.count("sprinter") == WavePlan.sprinter_count(wave), "Welle %d: Sprinter-Zahl der Liste passt." % wave)
 
 
 func _test_order() -> void:
 	_check(WavePlan.spawn_list(4) == WavePlan.spawn_list(4), "Dieselbe Welle ergibt dieselbe Reihenfolge.")
-	for wave: int in [2, 3, 6, 10, 15]:
+	for wave: int in [2, 3, 6, 9, 11]:
 		var list: Array[String] = WavePlan.spawn_list(wave)
 		_check(list[0] != "elite", "Welle %d: Die erste ist keine Elite." % wave)
 		var elites: int = WavePlan.elite_count(wave)
@@ -84,6 +87,27 @@ func _test_order() -> void:
 	_check(longest_run <= 2, "Welle 6: höchstens 2 Sprinter hintereinander, waren %d." % longest_run)
 	_check(wave6.slice(0, 10).has("sprinter") and wave6.slice(wave6.size() - 10).has("sprinter"), "Welle 6: Sprinter am Anfang und am Ende.")
 	_check(WavePlan.spawn_list(0) == WavePlan.spawn_list(1) and WavePlan.spawn_list(-4) == WavePlan.spawn_list(1), "Wellen unter 1 zählen als Welle 1.")
+
+
+## Abschnitt 36: Jede fünfte Welle bringt den Boss, die halbe Zombie-Zahl und keine Elite.
+func _test_boss_waves() -> void:
+	for wave: int in range(1, 31):
+		var boss_wave: bool = wave % 5 == 0
+		var list: Array[String] = WavePlan.spawn_list(wave)
+		_check(WavePlan.is_boss_wave(wave) == boss_wave, "Welle %d: Boss-Welle ist jede f\u00fcnfte." % wave)
+		_check(list.count("boss") == (1 if boss_wave else 0), "Welle %d: %d Boss in der Liste." % [wave, 1 if boss_wave else 0])
+		if boss_wave:
+			var normals: int = (6 + 4 * wave) / 2
+			_check(WavePlan.normal_count(wave) == normals and WavePlan.elite_count(wave) == 0 and WavePlan.total_count(wave) == normals + 1,
+					"Boss-Welle %d: %d normale Zombies, keine Elite, ein Boss." % [wave, normals])
+			_check(list.find("boss") == 3, "Boss-Welle %d: Der Boss kommt nach drei Zombies." % wave)
+	_check(WavePlan.boss_appearance(5) == 1 and WavePlan.boss_appearance(10) == 2 and WavePlan.boss_appearance(25) == 5, "Auftritte z\u00e4hlen mit.")
+	_check_float(WavePlan.zombie_hp("boss", 5), 2000.0 * 1.48, "Boss-Leben Welle 5")
+	_check_float(WavePlan.zombie_hp("boss", 10), 2000.0 * 2.08 * 1.35, "Boss-Leben Welle 10")
+	_check_float(WavePlan.zombie_hp("boss", 15), 2000.0 * WavePlan.hp_factor(15) * 1.7, "Boss-Leben Welle 15")
+	_check(WavePlan.summon_count(5) == 4 and WavePlan.summon_count(10) == 6 and WavePlan.summon_count(15) == 8, "Verst\u00e4rkung: 4, 6, 8.")
+	_check_float(WavePlan.zombie_speed("boss", 5), 2.3, "Tempo Boss")
+	_check_float(WavePlan.zombie_damage("boss", 5), 45.0, "Schlag Boss Welle 5")
 
 
 ## Lebens-Faktor: 1 + 0.12 * (Welle - 1) bis Welle 10, danach je Welle mal 1,1.
@@ -152,7 +176,7 @@ func _test_effect_factor() -> void:
 
 func _test_zombie_values() -> void:
 	var types: Dictionary = Balance.ZOMBIE_TYPES
-	_check(types.size() == 3 and types.has("walker") and types.has("sprinter") and types.has("elite"), "Es gibt walker, sprinter und elite.")
+	_check(types.size() == 4 and types.has("walker") and types.has("sprinter") and types.has("elite") and types.has("boss"), "Es gibt walker, sprinter, elite und den Boss.")
 	_check_float(float(types["walker"]["hp"]), 60.0, "Leben Schlurfer")
 	_check_float(float(types["sprinter"]["hp"]), 35.0, "Leben Sprinter")
 	_check_float(float(types["elite"]["hp"]), 400.0, "Leben Elite")

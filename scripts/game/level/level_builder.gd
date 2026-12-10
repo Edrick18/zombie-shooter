@@ -811,6 +811,10 @@ func _room_nav_rect(room: Dictionary) -> Rect2:
 func _make_navigation_mesh() -> NavigationMesh:
 	var max_scale: float = 1.0
 	for type: String in Balance.ZOMBIE_TYPES:
+		# Der Boss zählt nicht: Seine Kapsel ist schmal genug (Balance.BOSS_BODY_RADIUS), und mit
+		# seiner Höhe im Netz kämen alle Zombies nicht mehr durch die Türen.
+		if type == "boss":
+			continue
 		max_scale = maxf(max_scale, float(Balance.ZOMBIE_TYPES[type].get("scale", 1.0)))
 	var nav_mesh: NavigationMesh = NavigationMesh.new()
 	nav_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS

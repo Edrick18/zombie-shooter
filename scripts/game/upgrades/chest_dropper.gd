@@ -125,6 +125,10 @@ func _on_zombie_killed(zombie: Node3D, _info: Dictionary) -> void:
 		_has_last_kill = true
 		_last_kill_position = position
 	var is_elite: bool = String(zombie.get("zombie_type")) == "elite"
+	# Der Boss lässt sicher eine Gold-Kiste fallen.
+	if String(zombie.get("zombie_type")) == "boss":
+		_drop_chest(position, Balance.RARITY_GOLD)
+		return
 	var is_last_of_sure_wave: bool = counts and not _sure_chest_given \
 		and _wave == Balance.GUARANTEED_CHEST_WAVE and _wave_total > 0 and _wave_kills >= _wave_total
 	if is_elite or is_last_of_sure_wave or ChestRoller.should_drop(Game.rng, false, Game.upgrades):
@@ -135,7 +139,10 @@ func _on_zombie_killed(zombie: Node3D, _info: Dictionary) -> void:
 
 ## Würfelt die Seltenheit und lässt die Kiste mit etwas Tamtam fallen.
 func _drop(position: Vector3, is_elite: bool) -> void:
-	var rarity: int = ChestRoller.roll_rarity(Game.rng, is_elite, Game.upgrades.luck_level())
+	_drop_chest(position, ChestRoller.roll_rarity(Game.rng, is_elite, Game.upgrades.luck_level()))
+
+
+func _drop_chest(position: Vector3, rarity: int) -> void:
 	var chest: Node3D = spawn_chest(find_drop_spot(position), rarity)
 	if not is_instance_valid(chest) or not chest.is_inside_tree():
 		return

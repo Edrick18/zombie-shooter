@@ -12,6 +12,7 @@ extends Node
 
 const Balance := preload("res://scripts/core/balance.gd")
 const Zombie := preload("res://scripts/game/zombies/zombie.gd")
+const Boss := preload("res://scripts/game/zombies/boss.gd")
 
 ## Behälter für neue Zombies. main.gd setzt ihn vor add_child auf den Knoten "Zombies".
 ## Ohne Behälter landen Zombies beim Elternknoten des Spawners.
@@ -27,7 +28,7 @@ func spawn(type: String, wave: int) -> Node3D:
 	var parent: Node = zombie_parent if is_instance_valid(zombie_parent) else get_parent()
 	if not is_instance_valid(parent) or not parent.is_inside_tree():
 		return null
-	var zombie: Zombie = Zombie.new()
+	var zombie: Zombie = Boss.new() if type == "boss" else Zombie.new()
 	zombie.setup(type, wave)
 	var world_position: Vector3 = _pick_position()
 	var parent_3d: Node3D = parent as Node3D

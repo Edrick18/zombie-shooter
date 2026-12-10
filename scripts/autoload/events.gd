@@ -123,6 +123,16 @@ signal item_scrapped(uid: int, amount: int)
 ## selben Physik-Schritt. Nur für die Anzeige der Schadensrichtung.
 @warning_ignore("unused_signal")
 signal player_struck(position: Vector3)
+# --- Abschnitt 36: Boss ---
+## Der Boss holt zur Druckwelle aus.
+@warning_ignore("unused_signal")
+signal boss_stomp_started(boss: Node3D)
+## Die Druckwelle ist eingeschlagen. hit: Sie hat den Spieler erwischt.
+@warning_ignore("unused_signal")
+signal boss_stomped(position: Vector3, radius: float, hit: bool)
+## Der Boss ruft count Sprinter als Verstärkung in die laufende Welle.
+@warning_ignore("unused_signal")
+signal boss_summoned(count: int)
 ## "" = keine Anzeige.
 @warning_ignore("unused_signal")
 signal interact_prompt_changed(text: String)

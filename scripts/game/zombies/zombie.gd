@@ -118,7 +118,7 @@ static var _view_forward: Vector3 = Vector3.FORWARD
 ## Materialien des Lebensbalkens der Elite (Hintergrund und Füllung), für alle geteilt.
 static var _bar_materials: Dictionary = {}
 
-## "walker", "sprinter" oder "elite".
+## "walker", "sprinter", "elite" oder "boss" (nur über boss.gd).
 var zombie_type: String = WavePlan.TYPE_WALKER
 var max_hp: float = 1.0
 var hp: float = 1.0
@@ -326,6 +326,8 @@ func get_burn_dps(dps_percent: float) -> float:
 	var dps: float = maxf(dps_percent, 0.0) * max_hp
 	if zombie_type == WavePlan.TYPE_ELITE:
 		dps *= Balance.BURN_ELITE_FACTOR
+	elif zombie_type == WavePlan.TYPE_BOSS:
+		dps *= Balance.BURN_BOSS_FACTOR
 	return dps
 
 
@@ -365,6 +367,8 @@ func apply_slow(factor: float, duration: float) -> void:
 	var amount: float = factor
 	if zombie_type == WavePlan.TYPE_ELITE:
 		amount *= Balance.SLOW_ELITE_FACTOR
+	elif zombie_type == WavePlan.TYPE_BOSS:
+		amount *= Balance.SLOW_BOSS_FACTOR
 	amount = minf(amount, Balance.SLOW_MAX)
 	if _slow_left > 0.0:
 		_slow_amount = maxf(_slow_amount, amount)
@@ -867,8 +871,10 @@ func _build_body() -> void:
 	_body = ZombieBody.new()
 	_body.setup(zombie_type, look_seed if look_seed >= 0 else randi())
 	add_child(_body)
-	if is_elite:
+	if bool(def["glow"]):
 		_build_glow()
+	# Der Boss hat seinen Balken oben im Bild (HUD), nicht über dem Kopf.
+	if is_elite:
 		_build_health_bar()
 
 
@@ -961,7 +967,8 @@ static func _make_ground_shadow_mesh() -> ArrayMesh:
 		var inner_b: int = 1 + next
 		var outer_a: int = 1 + GROUND_SHADOW_SEGMENTS + i
 		var outer_b: int = 1 + GROUND_SHADOW_SEGMENTS + next
-		indices.append_array(PackedInt32Array([0, inner_b, inner_a, inner_a, inner_b, outer_b, inner_a, outer_b, outer_a]))
+		# Von oben gesehen im Uhrzeigersinn: Nur so zeigt die Fläche nach oben und ist zu sehen.
+		indices.append_array(PackedInt32Array([0, inner_a, inner_b, inner_a, outer_b, inner_b, inner_a, outer_a, outer_b]))
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices

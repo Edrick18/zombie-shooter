@@ -3114,8 +3114,13 @@ Nur Optik. Keine Spielregel, keine Kollision und keine Zahl aus `balance.gd` än
   statt 14 und 17), `test_player_weapons.gd` (Griffhand, Unterarm, Stützhand je Waffe),
   `test_level.gd` (`_test_set_dressing`), `test_settings_shaders.gd` (Sperre der Merkliste).
   `run_tests.ps1`: 24 Dateien, alle bestanden.
-- Bilder angesehen (`capture_game.gd`, dazu eine Probe mit drei Waffen): Schatten, Hände, Pulte
-  und Kulissen stimmen.
+- Bilder angesehen (`capture_game.gd`, dazu eine Probe mit drei Waffen): Hände, Pulte und Kulissen
+  stimmen.
+- **Der Bodenschatten war bis zum Ausbau der Boss-Wellen unsichtbar**, auch im Commit `724d5da`:
+  Seine Dreiecke zeigten nach unten. Godot zeigt die Seite, von der aus die Ecken im Uhrzeigersinn
+  laufen. Die Tests prüften nur den Aufbau, und auf den Bildern fiel es neben den echten Schatten
+  der Lichter nicht auf. Behoben, `_faces_up` prüft die Richtung, ein Bildvergleich mit und ohne
+  Scheibe zeigt sie jetzt.
 - `perf_game.gd` mit „Sicher“: 23 Material-Arten, vorgewärmt in 352 ms, 4 Bilder über 25 ms,
   längstes 29,8 ms (Stand davor: 4 Bilder, 33 ms). 777 Zeichenaufrufe am Ende der Messung statt
   740. Kein Ruckler beim Erscheinen der Zombies.
@@ -3243,3 +3248,53 @@ Nur Optik. Trefferzonen, Kollision, Bewegung, Werte und Netzzahl sind unverände
 - Jede Art in allen vier Varianten nah fotografiert, vorher und nachher.
 - Offen: Bildzeiten nicht gemessen (zwei `llama-server` und ein zweites Godot liefen), im Spiel
   hat es niemand gesehen.
+
+## 36. Boss-Wellen: „Der Einheizer“ (Stand 2026-12-10, nach v0.3.1)
+
+Vom Nutzer gewünscht: Bosse, die Kisten fallen lassen. Name, Figur, Angriffe und alle Zahlen sind
+Vorschläge aus diesem Ausbau und **noch von niemandem gespielt**.
+
+### 36.1 Regeln
+
+- Jede fünfte Welle (5, 10, 15 …) ist eine Boss-Welle: **ein Boss**, halb so viele normale Zombies
+  wie sonst (aufgerundet ab ,5), **keine Elite**. Der Boss kommt nach drei Zombies.
+- Leben 2000 × Lebens-Faktor der Welle, je weiterem Auftritt noch einmal +35 % (Welle 5: 2960,
+  Welle 10: 5616, Welle 15: rund 11400). Tempo 2,3, Schlag 45 (wie alle mit dem Schadens-Faktor),
+  1,6-fache Größe, Kapsel-Radius 0,5.
+- **Druckwelle:** Steht der Spieler näher als 4,5 m und ist er zu sehen, holt der Boss 1,2 s lang aus:
+  Er bleibt stehen, hebt die Arme, ein Ring von 5 m erscheint am Boden und füllt sich. Wer dann im
+  Ring am Boden steht, nimmt 40 Schaden. **Ausweichen:** hinauslaufen oder springen; Wände schützen.
+  Frühestens 3 s nach dem Erscheinen, danach höchstens alle 7 s.
+- **Verstärkung:** Bei 66 % und 33 % Leben ruft er Sprinter: 4, je weiterem Auftritt 2 mehr. Sie
+  zählen zur Welle und kommen sofort in die Warteschlange.
+- Er lässt sich kaum aufhalten: Rückstoß ×0,15, Verlangsamung ×0,3, Brand ×0,1.
+- **Belohnung:** immer eine Gold-Kiste und 600 Punkte.
+- Die Festhänge-Sicherung versetzt ihn, entfernt ihn aber nie.
+
+### 36.2 Anzeige und Ton
+
+- Banner beim Wellenstart (Welle 10 behält ihr Staffelfinale-Banner), beim Erscheinen und beim Rufen.
+- Lebensbalken mit Namen oben in der Mitte statt eines Balkens über dem Kopf.
+- Vorhandene Geräusche, tiefer abgespielt: Brüllen beim Erscheinen, Warnton beim Ausholen, Knall beim
+  Einschlag, Staunen beim Rufen, Jubel beim Sieg.
+- Figur: weißes Streifenjackett, Zylinder, rote Nase, Megafon, vor der Brust ein Schild „APPLAUS“.
+
+### 36.3 Technik
+
+- `zombies/boss.gd` erbt von `zombie.gd`; der Spawner baut ihn für den Typ `boss`.
+- Neue Signale (Events hat damit 51 Signale): `boss_stomp_started(boss)`,
+  `boss_stomped(position, radius, hit)`, `boss_summoned(count)` (der WaveManager reiht die Sprinter
+  ein).
+- Werte in `balance.gd` (`BOSS_*`, `ZOMBIE_TYPES["boss"]`), Wellen-Regeln in `wave_plan.gd`.
+- Das Navigationsnetz richtet sich weiter nach der Elite; der Boss ist bewusst nicht breiter.
+
+### 36.4 Prüfung
+
+- `test_boss.gd`: Maße und Figur, schwache Wirkungen, Druckwelle (Treffer, Weglaufen, Springen, zu
+  weit weg), Verstärkung, Boss-Welle mit Kiste und Punkten, Türmaße, Lebensbalken.
+- `test_wave_plan.gd`: Boss-Wellen, Leben, Verstärkungs-Zahlen. `test_game_state.gd`: 51 Signale.
+- `run_tests.ps1`: 25 Dateien.
+- Bilder der Figur und der Druckwelle angesehen. Erst dort zeigte sich, dass der Ring unsichtbar
+  war (Dreiecke nach unten, wie beim Bodenschatten, Abschnitt 32.3).
+- Keine neue Material-Art (Ring wie Bodenschatten), `data/shader_warmup.json` bleibt.
+- Offen: Niemand hat gegen den Boss gespielt oder ihn gehört. Bildzeiten nicht gemessen.

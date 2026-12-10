@@ -350,8 +350,11 @@ func _apply_burn(zombie: Node3D, weapon_uid: int) -> void:
 	if dps_percent <= 0.0 or not _is_alive(zombie) or not zombie.has_method("apply_burn"):
 		return
 	var dps: float = dps_percent * float(zombie.get("max_hp"))
-	if String(zombie.get("zombie_type")) == "elite":
+	var type: String = String(zombie.get("zombie_type"))
+	if type == "elite":
 		dps *= Balance.BURN_ELITE_FACTOR
+	elif type == "boss":
+		dps *= Balance.BURN_BOSS_FACTOR
 	if dps > 0.0:
 		zombie.call("apply_burn", dps, Balance.BURN_DURATION)
 

@@ -115,6 +115,12 @@ const SHOT_PREFIX: String = "shot_"
 const FALLBACK_SHOT: String = "shot_pistol"
 ## Elite-Zombies sterben tiefer und lauter.
 const ELITE_DEATH_PITCH: float = 0.72
+## Der Boss (Abschnitt 36): dieselben Geräusche, tiefer und lauter.
+const BOSS_ROAR_PITCH: float = 0.68
+const BOSS_DEATH_PITCH: float = 0.52
+const BOSS_DEATH_DB: float = 5.0
+const BOSS_WARNING_PITCH: float = 0.6
+const BOSS_STOMP_PITCH: float = 0.7
 const ELITE_DEATH_DB: float = 3.0
 ## Die Druckwelle beim Nachladen ist eine leisere Explosion.
 const SHOCKWAVE_DB: float = -6.0
@@ -543,6 +549,9 @@ func _connect_events() -> void:
 	Events.mine_placed.connect(_on_mine_placed)
 	Events.mine_triggered.connect(_on_mine_triggered)
 	Events.player_revived.connect(_on_player_revived)
+	Events.boss_stomp_started.connect(_on_boss_stomp_started)
+	Events.boss_stomped.connect(_on_boss_stomped)
+	Events.boss_summoned.connect(_on_boss_summoned)
 	Events.pack_unlocked.connect(_on_pack_unlocked)
 	Events.bank_changed.connect(_on_bank_changed)
 	Events.chest_dropped.connect(_on_chest_dropped)
@@ -925,16 +934,40 @@ func _on_mine_triggered(position: Vector3) -> void:
 
 
 func _on_zombie_killed(zombie: Node3D, info: Dictionary) -> void:
-	var is_elite: bool = is_instance_valid(zombie) and str(zombie.get("zombie_type")) == "elite"
+	var type: String = str(zombie.get("zombie_type")) if is_instance_valid(zombie) else ""
 	# Der Tod erklingt am Zombie, nicht am Treffer.
-	_play_near("zombie_death", zombie, {}, ELITE_DEATH_DB if is_elite else 0.0, ELITE_DEATH_PITCH if is_elite else 1.0)
+	match type:
+		"boss":
+			_play_near("zombie_death", zombie, {}, BOSS_DEATH_DB, BOSS_DEATH_PITCH)
+			play("crowd_cheer")
+		"elite":
+			_play_near("zombie_death", zombie, {}, ELITE_DEATH_DB, ELITE_DEATH_PITCH)
+		_:
+			_play_near("zombie_death", zombie, {})
 	if bool(info.get("headshot", false)):
 		play("headshot")
 
 
 func _on_zombie_spawned(zombie: Node3D) -> void:
-	if is_instance_valid(zombie) and str(zombie.get("zombie_type")) == "elite":
+	var type: String = str(zombie.get("zombie_type")) if is_instance_valid(zombie) else ""
+	if type == "elite":
 		_play_near("elite_roar", zombie, {})
+	elif type == "boss":
+		_play_near("elite_roar", zombie, {}, ELITE_DEATH_DB, BOSS_ROAR_PITCH)
+
+
+## Warnton beim Ausholen zur Druckwelle.
+func _on_boss_stomp_started(boss: Node3D) -> void:
+	if is_instance_valid(boss) and boss.is_inside_tree():
+		_start_at("mine_triggered", boss.global_position, 3.0, BOSS_WARNING_PITCH)
+
+
+func _on_boss_stomped(position: Vector3, _radius: float, _hit: bool) -> void:
+	_start_at("explosion", position, 0.0, BOSS_STOMP_PITCH)
+
+
+func _on_boss_summoned(_count: int) -> void:
+	play("crowd_gasp")
 
 
 ## Der Spieler fängt Schaden zuerst mit dem Schild ab (player.gd): Nur was darüber hinausgeht,
