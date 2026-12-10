@@ -179,6 +179,7 @@ func _test_event_signals() -> void:
 		"cameras_changed": 0, "camera_fired": 2, "mine_placed": 1, "mine_triggered": 1,
 		"player_revived": 0, "revive_charges_changed": 2, "bank_changed": 2, "pack_unlocked": 1,
 		"materials_changed": 2, "item_repaired": 1, "item_scrapped": 2,
+		"player_struck": 1,
 	}
 	var found: Dictionary = {}
 	for entry: Dictionary in (_events.get_script() as Script).get_script_signal_list():
@@ -189,7 +190,7 @@ func _test_event_signals() -> void:
 			_check(int(found[signal_name]) == int(expected[signal_name]), "Signal %s hat %d Argumente, erwartet %d." % [signal_name, found[signal_name], expected[signal_name]])
 	for signal_name: String in found:
 		_check(expected.has(signal_name), "Signal %s steht nicht im Vertrag." % signal_name)
-	_check(found.size() == 47, "Events hat genau 47 Signale, waren %d." % found.size())
+	_check(found.size() == 48, "Events hat genau 48 Signale, waren %d." % found.size())
 
 
 func _test_initial_and_start() -> void:

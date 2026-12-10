@@ -86,6 +86,12 @@ func _test_graphics_driver() -> void:
 	_check(bool(_settings.get("write_enabled")), "Standard: Die Einstellungen dürfen gespeichert werden.")
 	for tool: String in ["capture_game", "perf_game", "perf_late"]:
 		_check(FileAccess.get_file_as_string("res://tests/%s.gd" % tool).contains("\"write_enabled\", false"), "%s sperrt das Schreiben der Einstellungen." % tool)
+		_check(FileAccess.get_file_as_string("res://tests/%s.gd" % tool).contains("\"user_file_enabled\", false"), "%s sperrt das Schreiben der Shader-Merkliste." % tool)
+	# Dieselbe Sperre für die Merkliste der Shader im Spielordner (Abschnitt 32).
+	_check(bool(_keep.get("user_file_enabled")), "Standard: Die Shader-Merkliste darf gespeichert werden.")
+	_keep.set("user_file_enabled", false)
+	_check(not bool(_keep.call("save_list", str(_keep.get_script_constant_map().get("USER_LIST", "?")))), "Gesperrt schreibt save_list die Merkliste im Spielordner nicht.")
+	_keep.set("user_file_enabled", true)
 	_settings.call("set_graphics_driver", 9)
 	_check(int(_settings.get("graphics_driver")) == 1, "Der Unterbau wird auf den letzten Eintrag begrenzt.")
 	_settings.call("set_value", "graphics_driver", 0)

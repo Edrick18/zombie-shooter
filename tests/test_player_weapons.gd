@@ -2975,6 +2975,35 @@ func _test_not_playing() -> void:
 
 func _test_view_model() -> void:
 	var view_model: Node3D = _player.get_node("Camera/ViewModel")
+	# Zusammengefasste Quader (Abschnitt 33): je Quader 24 Ecken und 12 Dreiecke, Normalen nach außen,
+	# Vorderseiten im Uhrzeigersinn (so zeichnet Godot sie), auch geneigt.
+	var merged: ArrayMesh = (view_model.get_script() as GDScript).call("merged_boxes",
+		[[Vector3(0.2, 0.1, 0.4), Vector3(1.0, 2.0, 3.0), 0.0], [Vector3(0.1, 0.1, 0.1), Vector3(-1.0, 0.0, 0.0), 0.5]]) as ArrayMesh
+	_check(merged != null and merged.get_surface_count() == 1, "merged_boxes liefert ein Netz mit einer Fläche.")
+	if merged != null and merged.get_surface_count() == 1:
+		var arrays: Array = merged.surface_get_arrays(0)
+		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var point_normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+		var triangles: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		_check(points.size() == 48 and point_normals.size() == 48 and triangles.size() == 72, "Zwei Quader: 48 Ecken und 72 Indizes, waren %d und %d." % [points.size(), triangles.size()])
+		var centers: Array[Vector3] = [Vector3(1.0, 2.0, 3.0), Vector3(-1.0, 0.0, 0.0)]
+		var outward: bool = true
+		var winding: bool = true
+		for index: int in range(0, triangles.size(), 3):
+			var p0: Vector3 = points[triangles[index]]
+			var p1: Vector3 = points[triangles[index + 1]]
+			var p2: Vector3 = points[triangles[index + 2]]
+			var normal: Vector3 = point_normals[triangles[index]]
+			var center: Vector3 = centers[0] if triangles[index] < 24 else centers[1]
+			if normal.dot((p0 + p1 + p2) / 3.0 - center) <= 0.0 or not is_equal_approx(normal.length(), 1.0):
+				outward = false
+			# Im Uhrzeigersinn von außen gesehen: Das Kreuzprodukt zeigt nach innen.
+			if (p1 - p0).cross(p2 - p0).dot(normal) >= 0.0:
+				winding = false
+		_check(outward, "Die Normalen der Quader zeigen nach außen und haben die Länge 1.")
+		_check(winding, "Die Dreiecke liegen im Uhrzeigersinn (Vorderseite außen).")
+		var bounds: AABB = merged.get_aabb()
+		_check(bounds.has_point(Vector3(1.09, 2.04, 3.19)) and not bounds.has_point(Vector3(1.2, 2.0, 3.0)), "Der erste Quader liegt an seiner Stelle und hat seine Größe.")
 	_weapons.give_weapon("shotgun")
 	_check(view_model.weapon_id == "shotgun", "Das ViewModel zeigt die Waffe in der Hand.")
 	_check(view_model.get_node("Rig/Hand0/Holder/Gun_shotgun").visible and not view_model.get_node("Rig/Hand0/Holder/Gun_pistol").visible,
@@ -3001,6 +3030,23 @@ func _test_view_model() -> void:
 		var meshes: int = gun.find_children("*", "MeshInstance3D", true, false).size()
 		_check(meshes >= 8, "%s besteht aus mehreren Teilen, waren %d." % [weapon_id, meshes])
 		part_counts[weapon_id] = meshes
+		# Details (Abschnitt 33): zusammengefasste Netze, je Material eines, wenige je Waffe.
+		var details: Array[Node] = gun.find_children("Detail*", "MeshInstance3D", true, false)
+		var detail_ok: bool = details.size() >= 2 and details.size() <= 10
+		for node: Node in details:
+			var detail_mesh: MeshInstance3D = node as MeshInstance3D
+			if detail_mesh.mesh == null or detail_mesh.material_override == null or detail_mesh.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+				detail_ok = false
+		_check(detail_ok, "%s hat 2 bis 10 Detail-Netze mit Material und ohne Schatten, waren %d." % [weapon_id, details.size()])
+		# Hände (Abschnitt 32): Griffhand mit Fingern und Daumen, Unterarm mit Manschette.
+		var grip_hand: Node3D = gun.find_child("GripHand", true, false) as Node3D
+		_check(grip_hand != null and grip_hand.find_children("*", "MeshInstance3D", true, false).size() >= 9,
+			"%s hat eine Griffhand aus Handrücken, Fingern und Daumen." % weapon_id)
+		var arms: Array[Node] = gun.find_children("Arm*", "Node3D", true, false)
+		_check(not arms.is_empty() and (arms[0] as Node3D).get_child_count() >= 5, "%s hat einen Unterarm mit Manschette." % weapon_id)
+		var support_hand: Node3D = gun.find_child("SupportHand", true, false) as Node3D
+		if support_hand != null:
+			_check(arms.size() == 2 and support_hand.get_child_count() >= 6, "%s: Die Stützhand hat Finger und einen eigenen Unterarm." % weapon_id)
 		var visible_guns: int = 0
 		for child: Node in view_model.get_node("Rig/Hand0/Holder").get_children():
 			if (child as Node3D).visible:

@@ -204,6 +204,17 @@ const COLOR_OLIVE: Color = Color(0.42, 0.5, 0.16)
 const COLOR_SKY: Color = Color(0.3, 0.72, 1.0)
 const COLOR_SKIN: Color = Color(0.93, 0.72, 0.58)
 const COLOR_SLEEVE: Color = Color(0.45, 0.2, 0.85)
+## Details der Waffen (Abschnitt 33): helles Metall für Kanten auf dunklem Stahl, fast schwarz für
+## Schlitze und Auswurf, Abstand der Kerben einer Schiene.
+const COLOR_GUNMETAL: Color = Color(0.34, 0.35, 0.42)
+const COLOR_INK: Color = Color(0.03, 0.03, 0.05)
+const RAIL_PITCH: float = 0.03
+## Fingerkuppen und Finger im Schatten: etwas dunklere Haut, damit die Hand nicht wie ein Klotz wirkt.
+const COLOR_SKIN_SHADE: Color = Color(0.82, 0.6, 0.47)
+## Hand am Griff: Neigung wie der Griff, Dicke eines Fingers und Abstand von Finger zu Finger.
+const HAND_GRIP_TILT: float = -0.22
+const FINGER_THICKNESS: float = 0.024
+const FINGER_PITCH: float = 0.029
 
 
 ## Gedämpfte Feder für eine Zahl: schnappt nach einem Stoß zurück auf 0.
@@ -1100,6 +1111,7 @@ func _build_pistol(slot: HandSlot) -> void:
 	var mag: Node3D = _new_part(slot, gun, "pistol/mag", Vector3(0.0, -0.09, 0.012))
 	mag.rotation.x = -0.24
 	_box(mag, Vector3(0.03, 0.13, 0.046), Vector3.ZERO, _material(COLOR_TEAL, 0.4, 0.3))
+	_decorate_pistol(gun, slide)
 	_add_muzzle(slot, gun, "pistol", Vector3(0.0, 0.03, -0.245))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.02))
 
@@ -1131,6 +1143,7 @@ func _build_revolver(slot: HandSlot) -> void:
 	grip.rotation.x = -0.32
 	_box(gun, Vector3(0.05, 0.03, 0.074), Vector3(0.0, -0.155, 0.062), gold).rotation.x = -0.32
 	_box(gun, Vector3(0.012, 0.04, 0.07), Vector3(0.0, -0.05, -0.04), steel)
+	_decorate_revolver(gun)
 	_add_muzzle(slot, gun, "revolver", Vector3(0.0, 0.055, -0.48))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.045))
 
@@ -1152,6 +1165,7 @@ func _build_smg(slot: HandSlot) -> void:
 	var mag: Node3D = _new_part(slot, gun, "smg/mag", Vector3(0.0, -0.13, -0.15))
 	mag.rotation.x = 0.12
 	_box(mag, Vector3(0.036, 0.24, 0.062), Vector3.ZERO, _material(COLOR_YELLOW, 0.3, 0.2))
+	_decorate_smg(gun, mag)
 	_add_muzzle(slot, gun, "smg", Vector3(0.0, 0.03, -0.46))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.06))
 
@@ -1176,6 +1190,7 @@ func _build_sawed_off(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.052, 0.09, 0.13), Vector3(0.0, -0.015, 0.1), wood).rotation.x = -0.35
 	_box(gun, Vector3(0.05, 0.13, 0.065), Vector3(0.0, -0.09, 0.14), wood).rotation.x = -0.5
 	_box(gun, Vector3(0.012, 0.04, 0.07), Vector3(0.0, -0.04, 0.02), steel)
+	_decorate_sawed_off(gun, barrels)
 	_add_muzzle(slot, gun, "sawed_off", Vector3(0.0, 0.035, -0.385))
 	_add_grip_hand(gun, Vector3(0.0, -0.095, 0.13))
 
@@ -1199,6 +1214,7 @@ func _build_shotgun(slot: HandSlot) -> void:
 		_box(pump, Vector3(0.076, 0.066, 0.016), Vector3(0.0, 0.0, -0.05 + 0.05 * float(i)), steel)
 	# Die linke Hand liegt am Vorderschaft und macht das Durchladen mit.
 	_add_support_hand(pump, Vector3(-0.005, -0.03, 0.0))
+	_decorate_shotgun(gun)
 	_add_muzzle(slot, gun, "shotgun", Vector3(0.0, 0.026, -0.77))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.11))
 
@@ -1232,6 +1248,7 @@ func _build_rifle(slot: HandSlot) -> void:
 	_box(mag, Vector3(0.04, 0.2, 0.075), Vector3.ZERO, orange)
 	_box(mag, Vector3(0.044, 0.03, 0.079), Vector3(0.0, -0.09, 0.0), steel)
 	_add_support_hand(gun, Vector3(-0.005, -0.035, -0.4))
+	_decorate_rifle(gun)
 	_add_muzzle(slot, gun, "rifle", Vector3(0.0, 0.03, -0.8))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.1))
 
@@ -1268,6 +1285,7 @@ func _build_sniper(slot: HandSlot) -> void:
 	var mag: Node3D = _new_part(slot, gun, "sniper/mag", Vector3(0.0, -0.06, -0.06))
 	_box(mag, Vector3(0.04, 0.07, 0.1), Vector3.ZERO, purple)
 	_add_support_hand(gun, Vector3(-0.005, -0.06, -0.3))
+	_decorate_sniper(gun)
 	_add_muzzle(slot, gun, "sniper", Vector3(0.0, 0.03, -1.01))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.13))
 
@@ -1303,6 +1321,7 @@ func _build_minigun(slot: HandSlot) -> void:
 	_box(box, Vector3(0.13, 0.15, 0.2), Vector3.ZERO, yellow)
 	_box(box, Vector3(0.134, 0.03, 0.204), Vector3(0.0, 0.03, 0.0), steel)
 	_add_support_hand(gun, Vector3(-0.16, -0.025, -0.1))
+	_decorate_minigun(gun, box)
 	_add_muzzle(slot, gun, "minigun", Vector3(0.0, 0.0, -0.84))
 	_add_grip_hand(gun, Vector3(0.0, -0.07, 0.28))
 
@@ -1334,6 +1353,7 @@ func _build_rocket_launcher(slot: HandSlot) -> void:
 	_cylinder(rocket, 0.114, 0.016, Vector3(0.0, 0.0, -0.165), gold)
 	_tapered(rocket, 0.01, 0.11, 0.17, Vector3(0.0, 0.0, -0.275), red)
 	_add_support_hand(gun, Vector3(-0.005, -0.095, -0.25))
+	_decorate_rocket_launcher(gun)
 	_add_muzzle(slot, gun, "rocket_launcher", Vector3(0.0, 0.07, -0.62))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.01))
 
@@ -1364,6 +1384,7 @@ func _build_burst_pistol(slot: HandSlot) -> void:
 	var mag: Node3D = _new_part(slot, gun, "burst_pistol/mag", Vector3(0.0, -0.115, 0.018))
 	mag.rotation.x = -0.24
 	_box(mag, Vector3(0.032, 0.2, 0.048), Vector3.ZERO, _material(COLOR_YELLOW, 0.3, 0.2))
+	_decorate_burst_pistol(gun, slide)
 	_add_muzzle(slot, gun, "burst_pistol", Vector3(0.0, 0.04, -0.265))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.02))
 
@@ -1394,6 +1415,7 @@ func _build_nail_gun(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.044, 0.14, 0.06), Vector3(0.0, -0.075, 0.035), orange).rotation.x = -0.2
 	_box(gun, Vector3(0.048, 0.03, 0.064), Vector3(0.0, -0.15, 0.05), steel).rotation.x = -0.2
 	_box(gun, Vector3(0.012, 0.035, 0.06), Vector3(0.0, -0.045, -0.03), steel)
+	_decorate_nail_gun(gun)
 	_add_muzzle(slot, gun, "nail_gun", Vector3(0.0, 0.02, -0.32))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.045))
 
@@ -1421,6 +1443,7 @@ func _build_machine_pistol(slot: HandSlot) -> void:
 	_box(mag, Vector3(0.02, 0.038, 0.052), Vector3(-0.08, 0.0, 0.0), steel)
 	_box(gun, Vector3(0.046, 0.13, 0.066), Vector3(0.0, -0.08, 0.0), steel).rotation.x = -0.1
 	_box(gun, Vector3(0.012, 0.035, 0.06), Vector3(0.0, -0.04, -0.065), steel)
+	_decorate_machine_pistol(gun)
 	_add_muzzle(slot, gun, "machine_pistol", Vector3(0.0, 0.03, -0.375))
 	_add_grip_hand(gun, Vector3(0.0, -0.095, 0.012))
 
@@ -1463,6 +1486,7 @@ func _build_crossbow(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.03, 0.04, 0.03), Vector3(0.0, 0.06, 0.02), steel)
 	_box(gun, Vector3(0.044, 0.14, 0.062), Vector3(0.0, -0.07, 0.05), wood).rotation.x = -0.3
 	_box(gun, Vector3(0.012, 0.035, 0.07), Vector3(0.0, -0.025, -0.03), steel)
+	_decorate_crossbow(gun)
 	_add_muzzle(slot, gun, "crossbow", Vector3(0.0, 0.06, -0.46))
 	_add_grip_hand(gun, Vector3(0.0, -0.095, 0.06))
 
@@ -1492,6 +1516,7 @@ func _build_grenade_launcher(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.03, 0.02, 0.012), Vector3(0.0, 0.12, 0.02), steel)
 	_box(gun, Vector3(0.046, 0.15, 0.066), Vector3(0.0, -0.11, 0.06), orange).rotation.x = -0.25
 	_box(gun, Vector3(0.012, 0.035, 0.07), Vector3(0.0, -0.075, -0.01), steel)
+	_decorate_grenade_launcher(gun)
 	_add_muzzle(slot, gun, "grenade_launcher", Vector3(0.0, 0.043, -0.4))
 	_add_grip_hand(gun, Vector3(0.0, -0.125, 0.07))
 
@@ -1524,6 +1549,7 @@ func _build_flamethrower(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.054, 0.1, 0.03), Vector3(0.0, 0.0, 0.34), steel)
 	_box(gun, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.075, 0.12), steel).rotation.x = -0.28
 	_add_support_hand(gun, Vector3(-0.005, -0.01, -0.36))
+	_decorate_flamethrower(gun)
 	_add_muzzle(slot, gun, "flamethrower", Vector3(0.0, 0.04, -0.74))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.13))
 
@@ -1554,6 +1580,7 @@ func _build_beam(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.054, 0.12, 0.03), Vector3(0.0, -0.01, 0.38), steel)
 	_box(gun, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.085, 0.1), steel).rotation.x = -0.28
 	_add_support_hand(gun, Vector3(-0.005, -0.07, -0.3))
+	_decorate_beam(gun)
 	_add_muzzle(slot, gun, "beam", Vector3(0.0, 0.03, -0.66))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.11))
 
@@ -1587,6 +1614,7 @@ func _build_tesla(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.054, 0.12, 0.03), Vector3(0.0, -0.01, 0.39), gold)
 	_box(gun, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.085, 0.09), steel).rotation.x = -0.28
 	_add_support_hand(gun, Vector3(-0.005, -0.05, -0.28))
+	_decorate_tesla(gun)
 	_add_muzzle(slot, gun, "tesla", Vector3(0.0, 0.03, -0.66))
 	_add_grip_hand(gun, Vector3(0.0, -0.1, 0.1))
 
@@ -1622,6 +1650,7 @@ func _build_lmg(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.054, 0.13, 0.03), Vector3(0.0, -0.01, 0.47), steel)
 	_box(gun, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.09, 0.11), steel).rotation.x = -0.28
 	_add_support_hand(gun, Vector3(-0.005, -0.04, -0.42))
+	_decorate_lmg(gun)
 	_add_muzzle(slot, gun, "lmg", Vector3(0.0, 0.035, -0.84))
 	_add_grip_hand(gun, Vector3(0.0, -0.105, 0.12))
 
@@ -1653,8 +1682,504 @@ func _build_auto_shotgun(slot: HandSlot) -> void:
 	_box(gun, Vector3(0.054, 0.13, 0.03), Vector3(0.0, -0.025, 0.46), steel)
 	_box(gun, Vector3(0.042, 0.12, 0.055), Vector3(0.0, -0.09, 0.12), steel).rotation.x = -0.28
 	_add_support_hand(gun, Vector3(-0.005, -0.055, -0.36))
+	_decorate_auto_shotgun(gun)
 	_add_muzzle(slot, gun, "auto_shotgun", Vector3(0.0, 0.03, -0.74))
 	_add_grip_hand(gun, Vector3(0.0, -0.105, 0.13))
+
+
+# --- Details der Waffen (Abschnitt 33) ---
+#
+# Lichtkanten, Schlitze, Nieten, Schienen und Schaftkappen. Alle Details einer Waffe (oder eines
+# beweglichen Teils) sammelt ein Detail-Objekt, _flush macht daraus ein Netz je Material: Viele
+# kleine Teile kosten so nur wenige Zeichenaufrufe. Nur Optik, die Pose der Teile bleibt gleich.
+
+
+## Sammelt kleine Quader je Material. tilt dreht den Quader um seine Mitte um die X-Achse.
+class Detail:
+	extends RefCounted
+
+	## Material -> Array aus [size: Vector3, at: Vector3, tilt: float].
+	var groups: Dictionary = {}
+
+	func box(material: Material, size: Vector3, at: Vector3, tilt: float = 0.0) -> void:
+		if not groups.has(material):
+			groups[material] = []
+		(groups[material] as Array).append([size, at, tilt])
+
+	## Quader an einem Kasten: origin ist die Mitte des Kastens, tilt seine Neigung, local die
+	## Stelle im Raum des Kastens.
+	func box_on(material: Material, size: Vector3, origin: Vector3, tilt: float, local: Vector3) -> void:
+		box(material, size, origin + Basis(Vector3.RIGHT, tilt) * local, tilt)
+
+	func count() -> int:
+		var total: int = 0
+		for material: Material in groups:
+			total += (groups[material] as Array).size()
+		return total
+
+
+## Macht aus den gesammelten Quadern je Material ein Netz und hängt es an parent.
+func _flush(parent: Node3D, detail: Detail) -> void:
+	var index: int = 0
+	for material: Material in detail.groups:
+		var instance: MeshInstance3D = MeshInstance3D.new()
+		instance.name = "Detail%d" % index
+		instance.mesh = merged_boxes(detail.groups[material] as Array)
+		instance.material_override = material
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
+		index += 1
+
+
+## Ein Netz aus vielen Quadern. boxes: Array aus [size: Vector3, at: Vector3, tilt: float].
+static func merged_boxes(boxes: Array) -> ArrayMesh:
+	var vertices: PackedVector3Array = PackedVector3Array()
+	var normals: PackedVector3Array = PackedVector3Array()
+	var indices: PackedInt32Array = PackedInt32Array()
+	# Je Fläche: Normale, erste und zweite Kante (erste x zweite = Normale).
+	var faces: Array[Array] = [
+		[Vector3.RIGHT, Vector3.UP, Vector3.BACK], [Vector3.LEFT, Vector3.BACK, Vector3.UP],
+		[Vector3.UP, Vector3.BACK, Vector3.RIGHT], [Vector3.DOWN, Vector3.RIGHT, Vector3.BACK],
+		[Vector3.BACK, Vector3.RIGHT, Vector3.UP], [Vector3.FORWARD, Vector3.UP, Vector3.RIGHT],
+	]
+	for entry: Array in boxes:
+		var half: Vector3 = (entry[0] as Vector3) * 0.5
+		var at: Vector3 = entry[1]
+		var turn: Basis = Basis(Vector3.RIGHT, float(entry[2]))
+		for face: Array in faces:
+			var normal: Vector3 = face[0]
+			var first: Vector3 = face[1]
+			var second: Vector3 = face[2]
+			var start: int = vertices.size()
+			for corner: Vector2 in [Vector2(-1.0, -1.0), Vector2(1.0, -1.0), Vector2(1.0, 1.0), Vector2(-1.0, 1.0)]:
+				vertices.append(at + turn * ((normal + first * corner.x + second * corner.y) * half))
+				normals.append(turn * normal)
+			indices.append_array(PackedInt32Array([start, start + 2, start + 1, start, start + 3, start + 2]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Aufgehellte Farbe eines Gehäuses für seine Lichtkanten.
+func _hi(color: Color) -> StandardMaterial3D:
+	return _material(color.lightened(0.3), 0.0, 0.3)
+
+
+## Lichtkanten: zwei schmale Leisten auf den oberen Längskanten eines Kastens.
+func _d_edges(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float = 0.0) -> void:
+	for side: float in [-1.0, 1.0]:
+		detail.box_on(material, Vector3(0.007, 0.008, size.z - 0.006), origin, tilt,
+			Vector3(side * (size.x * 0.5 - 0.002), size.y * 0.5 - 0.003, 0.0))
+
+
+## Flache Platte auf beiden Seitenflächen eines Kastens (Schlitz, Niete, Zierstreifen). y und z
+## im Raum des Kastens, height und length die Größe der Platte.
+func _d_side(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float,
+		y: float, z: float, height: float, length: float) -> void:
+	for side: float in [-1.0, 1.0]:
+		detail.box_on(material, Vector3(0.004, height, length), origin, tilt, Vector3(side * (size.x * 0.5 + 0.0008), y, z))
+
+
+## Reihe senkrechter Schlitze auf beiden Seiten, von z_from an mit Abstand pitch.
+func _d_slots(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float,
+		y: float, z_from: float, slots: int, pitch: float, height: float, width: float = 0.008) -> void:
+	for i: int in slots:
+		_d_side(detail, material, size, origin, tilt, y, z_from + pitch * float(i), height, width)
+
+
+## Nieten auf beiden Seiten. spots: je Niete Vector2(y, z) im Raum des Kastens.
+func _d_studs(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float, spots: Array[Vector2]) -> void:
+	for spot: Vector2 in spots:
+		_d_side(detail, material, size, origin, tilt, spot.x, spot.y, 0.012, 0.012)
+
+
+## Aufsatz auf der Oberseite eines Kastens (Kimme, Hebel, Auswurf).
+func _d_top(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float,
+		x: float, z: float, part: Vector3) -> void:
+	detail.box_on(material, part, origin, tilt, Vector3(x, size.y * 0.5 + part.y * 0.5 - 0.001, z))
+
+
+## Schiene mit Querkerben auf der Oberseite, von z_from bis z_to im Raum des Kastens.
+func _d_rail(detail: Detail, base: Material, notch: Material, size: Vector3, origin: Vector3, tilt: float,
+		z_from: float, z_to: float, width: float) -> void:
+	var low: float = minf(z_from, z_to)
+	var length: float = absf(z_to - z_from)
+	_d_top(detail, base, size, origin, tilt, 0.0, low + length * 0.5, Vector3(width, 0.007, length))
+	var notches: int = maxi(int(length / RAIL_PITCH), 1)
+	for i: int in notches:
+		_d_top(detail, notch, size, origin, tilt, 0.0, low + RAIL_PITCH * (float(i) + 0.5), Vector3(width + 0.008, 0.012, 0.011))
+
+
+## Schaftkappe: drei Rillen auf der Rückseite eines Kastens.
+func _d_butt(detail: Detail, material: Material, size: Vector3, origin: Vector3, tilt: float = 0.0) -> void:
+	for i: int in 3:
+		detail.box_on(material, Vector3(size.x * 0.8, 0.012, 0.006), origin, tilt,
+			Vector3(0.0, size.y * 0.28 * float(i - 1), size.z * 0.5 + 0.002))
+
+
+func _decorate_pistol(gun: Node3D, slide: Node3D) -> void:
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var top: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.05, 0.055, 0.26)
+	_d_edges(top, metal, body, Vector3.ZERO)
+	_d_slots(top, metal, body, Vector3.ZERO, 0.0, 0.008, -0.1, 4, 0.013, 0.03, 0.005)
+	_d_top(top, ink, body, Vector3.ZERO, 0.0, 0.004, -0.02, Vector3(0.03, 0.004, 0.055))
+	_flush(slide, top)
+	var low: Detail = Detail.new()
+	var frame: Vector3 = Vector3(0.044, 0.03, 0.21)
+	_d_studs(low, _material(COLOR_STEEL, 0.0, 0.6), frame, Vector3(0.0, -0.012, -0.09), 0.0, [Vector2(0.0, 0.07), Vector2(0.0, -0.03)])
+	low.box(metal, Vector3(0.03, 0.008, 0.08), Vector3(0.0, -0.031, -0.155))
+	for i: int in 3:
+		low.box(metal, Vector3(0.036, 0.011, 0.01), Vector3(0.0, -0.031, -0.18 + 0.025 * float(i)))
+	low.box(metal, Vector3(0.012, 0.022, 0.014), Vector3(0.0, 0.034, 0.036))
+	_flush(gun, low)
+
+
+func _decorate_revolver(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var gold: StandardMaterial3D = _material(COLOR_GOLD, 0.25, 0.7)
+	var detail: Detail = Detail.new()
+	var strap: Vector3 = Vector3(0.04, 0.022, 0.2)
+	var strap_at: Vector3 = Vector3(0.0, 0.085, -0.07)
+	for side: float in [-1.0, 1.0]:
+		_d_top(detail, steel, strap, strap_at, 0.0, 0.012 * side, 0.085, Vector3(0.01, 0.012, 0.014))
+	_d_top(detail, steel, strap, strap_at, 0.0, 0.0, -0.02, Vector3(0.012, 0.004, 0.13))
+	detail.box(steel, Vector3(0.012, 0.01, 0.28), Vector3(0.0, 0.083, -0.32))
+	var lug: Vector3 = Vector3(0.03, 0.03, 0.27)
+	_d_studs(detail, gold, lug, Vector3(0.0, 0.018, -0.31), 0.0, [Vector2(0.0, -0.09), Vector2(0.0, 0.0), Vector2(0.0, 0.09)])
+	var block: Vector3 = Vector3(0.044, 0.1, 0.05)
+	var block_at: Vector3 = Vector3(0.0, 0.025, 0.035)
+	_d_side(detail, gold, block, block_at, 0.0, 0.012, 0.0, 0.022, 0.022)
+	_d_side(detail, steel, block, block_at, 0.0, -0.028, 0.0, 0.006, 0.036)
+	_flush(gun, detail)
+
+
+func _decorate_smg(gun: Node3D, mag: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.065, 0.1, 0.38)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.1)
+	_d_edges(detail, _hi(COLOR_TEAL), body, at)
+	_d_slots(detail, ink, body, at, 0.0, 0.032, -0.17, 5, 0.022, 0.02, 0.01)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(-0.035, 0.15), Vector2(-0.035, -0.15), Vector2(0.034, 0.15)])
+	detail.box(metal, Vector3(0.022, 0.014, 0.018), Vector3(-0.043, 0.056, 0.0))
+	_d_butt(detail, metal, Vector3(0.04, 0.09, 0.025), Vector3(0.0, 0.005, 0.215))
+	_flush(gun, detail)
+	var clip: Detail = Detail.new()
+	for y: float in [0.03, -0.05]:
+		clip.box(steel, Vector3(0.04, 0.012, 0.066), Vector3(0.0, y, 0.0))
+	clip.box(steel, Vector3(0.042, 0.014, 0.068), Vector3(0.0, -0.118, 0.0))
+	_flush(mag, clip)
+
+
+func _decorate_sawed_off(gun: Node3D, barrels: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var lime: StandardMaterial3D = _material(COLOR_LIME, 0.5, 0.1)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.11, 0.085, 0.15)
+	var at: Vector3 = Vector3(0.0, 0.025, -0.02)
+	_d_edges(detail, _hi(COLOR_PURPLE), body, at)
+	_d_studs(detail, lime, body, at, 0.0, [Vector2(-0.014, 0.05), Vector2(-0.014, -0.05)])
+	_d_top(detail, steel, body, at, 0.0, 0.0, 0.025, Vector3(0.022, 0.012, 0.08))
+	_d_top(detail, lime, body, at, 0.0, 0.0, 0.06, Vector3(0.034, 0.018, 0.016))
+	_flush(gun, detail)
+	var front: Detail = Detail.new()
+	front.box(_material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.012, 0.01, 0.26), Vector3(0.0, 0.066, -0.135))
+	front.box(_material(COLOR_LIME, 1.8, 0.0), Vector3(0.012, 0.014, 0.012), Vector3(0.0, 0.076, -0.26))
+	_flush(barrels, front)
+
+
+func _decorate_shotgun(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var gold: StandardMaterial3D = _material(COLOR_GOLD, 0.25, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.062, 0.09, 0.3)
+	_d_edges(detail, _hi(COLOR_RED), body, Vector3.ZERO)
+	_d_side(detail, ink, body, Vector3.ZERO, 0.0, -0.012, -0.04, 0.028, 0.09)
+	_d_studs(detail, gold, body, Vector3.ZERO, 0.0, [Vector2(-0.03, 0.11), Vector2(-0.03, -0.12)])
+	_d_top(detail, steel, body, Vector3.ZERO, 0.0, 0.0, 0.11, Vector3(0.024, 0.014, 0.02))
+	_d_top(detail, steel, body, Vector3.ZERO, 0.0, 0.0, -0.03, Vector3(0.014, 0.005, 0.2))
+	var stock: Vector3 = Vector3(0.05, 0.1, 0.32)
+	var stock_at: Vector3 = Vector3(0.0, -0.04, 0.29)
+	_d_edges(detail, _hi(COLOR_RED), stock, stock_at, -0.13)
+	detail.box_on(steel, Vector3(0.054, 0.104, 0.02), stock_at, -0.13, Vector3(0.0, 0.0, 0.165))
+	_d_butt(detail, _material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.054, 0.104, 0.35), stock_at, -0.13)
+	_flush(gun, detail)
+
+
+func _decorate_rifle(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var orange: StandardMaterial3D = _material(COLOR_ORANGE, 0.0, 0.1)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.06, 0.1, 0.4)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.06)
+	_d_edges(detail, _hi(COLOR_BLUE), body, at)
+	_d_side(detail, ink, body, at, 0.0, -0.02, 0.0, 0.024, 0.08)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(-0.035, 0.16), Vector2(-0.035, -0.16)])
+	var guard: Vector3 = Vector3(0.058, 0.074, 0.27)
+	var guard_at: Vector3 = Vector3(0.0, 0.022, -0.39)
+	_d_edges(detail, _hi(COLOR_ORANGE), guard, guard_at)
+	_d_slots(detail, ink, guard, guard_at, 0.0, -0.02, -0.09, 4, 0.06, 0.014, 0.03)
+	var stock: Vector3 = Vector3(0.05, 0.085, 0.28)
+	var stock_at: Vector3 = Vector3(0.0, 0.0, 0.28)
+	_d_edges(detail, _hi(COLOR_BLUE), stock, stock_at)
+	_d_side(detail, orange, stock, stock_at, 0.0, 0.0, 0.0, 0.028, 0.14)
+	_d_butt(detail, _material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.054, 0.12, 0.03), Vector3(0.0, -0.01, 0.43))
+	_flush(gun, detail)
+
+
+func _decorate_sniper(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var purple: StandardMaterial3D = _material(COLOR_PURPLE, 0.0, 0.3)
+	var gold: StandardMaterial3D = _material(COLOR_GOLD, 0.4, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.052, 0.08, 0.5)
+	var at: Vector3 = Vector3(0.0, 0.01, -0.08)
+	_d_side(detail, purple, body, at, 0.0, 0.022, -0.08, 0.006, 0.3)
+	_d_side(detail, ink, body, at, 0.0, 0.002, 0.16, 0.018, 0.07)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(0.002, 0.225), Vector2(0.002, -0.22)])
+	# Türme des Zielfernrohrs: Höhe oben, Seite links.
+	detail.box(gold, Vector3(0.022, 0.012, 0.022), Vector3(0.0, 0.178, -0.08))
+	detail.box(purple, Vector3(0.026, 0.018, 0.03), Vector3(-0.04, 0.115, -0.08))
+	detail.box(gold, Vector3(0.008, 0.022, 0.022), Vector3(-0.056, 0.115, -0.08))
+	var brake: Vector3 = Vector3(0.044, 0.04, 0.08)
+	_d_slots(detail, ink, brake, Vector3(0.0, 0.03, -0.96), 0.0, 0.0, -0.022, 3, 0.022, 0.02, 0.01)
+	var stock: Vector3 = Vector3(0.05, 0.1, 0.34)
+	var stock_at: Vector3 = Vector3(0.0, -0.012, 0.33)
+	_d_side(detail, purple, stock, stock_at, -0.06, -0.012, 0.0, 0.04, 0.2)
+	_d_studs(detail, gold, stock, stock_at, -0.06, [Vector2(-0.012, 0.0)])
+	_d_butt(detail, _material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.054, 0.13, 0.03), Vector3(0.0, -0.02, 0.51))
+	_flush(gun, detail)
+
+
+func _decorate_minigun(gun: Node3D, ammo_box: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.15, 0.15, 0.3)
+	_d_edges(detail, _hi(COLOR_PINK), body, Vector3.ZERO)
+	for z: float in [-0.05, 0.05]:
+		_d_side(detail, ink, body, Vector3.ZERO, 0.0, 0.02, z, 0.05, 0.034)
+		_d_studs(detail, steel, body, Vector3.ZERO, 0.0, [Vector2(-0.05, z - 0.02), Vector2(-0.05, z + 0.02)])
+		_d_top(detail, ink, body, Vector3.ZERO, 0.0, 0.045, z, Vector3(0.034, 0.004, 0.034))
+		_d_top(detail, ink, body, Vector3.ZERO, 0.0, -0.045, z, Vector3(0.034, 0.004, 0.034))
+	_flush(gun, detail)
+	var crate: Detail = Detail.new()
+	var crate_size: Vector3 = Vector3(0.13, 0.15, 0.2)
+	_d_side(crate, steel, crate_size, Vector3.ZERO, 0.0, -0.035, 0.0, 0.05, 0.11)
+	_d_studs(crate, _material(COLOR_PINK, 0.0, 0.3), crate_size, Vector3.ZERO, 0.0, [Vector2(-0.035, -0.035), Vector2(-0.035, 0.0), Vector2(-0.035, 0.035)])
+	_flush(ammo_box, crate)
+
+
+func _decorate_rocket_launcher(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var detail: Detail = Detail.new()
+	# Schiene oben auf dem Rohr, Kimme dahinter.
+	detail.box(steel, Vector3(0.024, 0.01, 0.3), Vector3(0.0, 0.142, 0.0))
+	for i: int in 9:
+		detail.box(metal, Vector3(0.032, 0.014, 0.011), Vector3(0.0, 0.144, -0.13 + 0.032 * float(i)))
+	detail.box(steel, Vector3(0.022, 0.03, 0.02), Vector3(0.0, 0.156, 0.3))
+	# Warnschild auf der linken Seite des Rohrs.
+	detail.box(_material(COLOR_YELLOW, 0.3, 0.2), Vector3(0.006, 0.05, 0.13), Vector3(-0.069, 0.075, 0.06))
+	for y: float in [0.088, 0.074, 0.06]:
+		detail.box(_material(COLOR_INK, 0.0, 0.2), Vector3(0.007, 0.006, 0.1), Vector3(-0.07, y, 0.06))
+	# Schulterstütze unter dem hinteren Rohr.
+	detail.box(steel, Vector3(0.06, 0.03, 0.16), Vector3(0.0, -0.008, 0.28))
+	_flush(gun, detail)
+
+
+func _decorate_burst_pistol(gun: Node3D, slide: Node3D) -> void:
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var top: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.052, 0.088, 0.27)
+	_d_edges(top, _hi(COLOR_PINK), body, Vector3.ZERO)
+	_d_slots(top, ink, body, Vector3.ZERO, 0.0, -0.014, -0.1, 4, 0.014, 0.04, 0.005)
+	_d_top(top, ink, body, Vector3.ZERO, 0.0, 0.004, -0.03, Vector3(0.03, 0.004, 0.05))
+	_flush(slide, top)
+	var low: Detail = Detail.new()
+	var frame: Vector3 = Vector3(0.046, 0.03, 0.22)
+	var frame_at: Vector3 = Vector3(0.0, -0.018, -0.09)
+	_d_studs(low, _material(COLOR_PINK, 0.0, 0.3), frame, frame_at, 0.0, [Vector2(0.0, 0.05), Vector2(0.0, -0.04)])
+	_d_side(low, _material(COLOR_YELLOW, 1.6, 0.0), frame, frame_at, 0.0, 0.0, 0.085, 0.01, 0.02)
+	_flush(gun, low)
+
+
+func _decorate_nail_gun(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var silver: StandardMaterial3D = _material(COLOR_SILVER, 0.0, 0.8)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.07, 0.11, 0.2)
+	var at: Vector3 = Vector3(0.0, 0.03, -0.06)
+	_d_edges(detail, _hi(COLOR_ORANGE), body, at)
+	_d_slots(detail, ink, body, at, 0.0, 0.022, -0.07, 3, 0.02, 0.03, 0.01)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(0.04, 0.08), Vector2(-0.045, 0.08), Vector2(-0.045, -0.08)])
+	# Druckanzeige links am Gehäuse.
+	detail.box(silver, Vector3(0.006, 0.032, 0.032), Vector3(-0.038, 0.05, 0.015))
+	detail.box(_material(COLOR_RED, 0.6, 0.1), Vector3(0.007, 0.005, 0.018), Vector3(-0.039, 0.054, 0.012))
+	_flush(gun, detail)
+
+
+func _decorate_machine_pistol(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.06, 0.085, 0.26)
+	var at: Vector3 = Vector3(0.0, 0.025, -0.06)
+	_d_edges(detail, _hi(COLOR_MINT), body, at)
+	_d_slots(detail, ink, body, at, 0.0, 0.012, 0.03, 4, 0.018, 0.032, 0.008)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(-0.028, 0.1), Vector2(-0.028, -0.1)])
+	_d_butt(detail, _material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.04, 0.05, 0.05), Vector3(0.0, 0.03, 0.095))
+	_flush(gun, detail)
+
+
+func _decorate_crossbow(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var gold: StandardMaterial3D = _material(COLOR_GOLD, 0.25, 0.7)
+	var detail: Detail = Detail.new()
+	var rail: Vector3 = Vector3(0.04, 0.045, 0.5)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.15)
+	_d_side(detail, _material(COLOR_WOOD.darkened(0.4), 0.0, 0.0), rail, at, 0.0, -0.006, 0.0, 0.005, 0.44)
+	_d_studs(detail, gold, rail, at, 0.0, [Vector2(0.008, 0.2), Vector2(0.008, 0.05), Vector2(0.008, -0.1)])
+	for z: float in [0.06, -0.2]:
+		detail.box(steel, Vector3(0.045, 0.05, 0.014), Vector3(0.0, 0.02, z))
+	_flush(gun, detail)
+
+
+func _decorate_grenade_launcher(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var yellow: StandardMaterial3D = _material(COLOR_YELLOW, 0.3, 0.2)
+	var detail: Detail = Detail.new()
+	var block: Vector3 = Vector3(0.06, 0.13, 0.06)
+	var block_at: Vector3 = Vector3(0.0, 0.01, 0.035)
+	_d_edges(detail, metal, block, block_at)
+	_d_studs(detail, yellow, block, block_at, 0.0, [Vector2(0.035, 0.0), Vector2(-0.03, 0.0)])
+	var strap: Vector3 = Vector3(0.03, 0.02, 0.2)
+	for i: int in 5:
+		_d_top(detail, metal, strap, Vector3(0.0, 0.1, -0.065), 0.0, 0.0, -0.07 + 0.03 * float(i), Vector3(0.038, 0.009, 0.012))
+	# Kurzer Stummelschaft mit Kappe.
+	detail.box(steel, Vector3(0.04, 0.05, 0.08), Vector3(0.0, 0.03, 0.1))
+	detail.box(_material(COLOR_ORANGE, 0.0, 0.2), Vector3(0.05, 0.085, 0.02), Vector3(0.0, 0.022, 0.148))
+	_d_butt(detail, metal, Vector3(0.05, 0.085, 0.02), Vector3(0.0, 0.022, 0.148))
+	_flush(gun, detail)
+
+
+func _decorate_flamethrower(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.05, 0.065, 0.36)
+	var at: Vector3 = Vector3(0.0, 0.03, -0.05)
+	_d_edges(detail, metal, body, at)
+	_d_slots(detail, metal, body, at, 0.0, -0.012, -0.13, 5, 0.022, 0.02, 0.008)
+	# Ventilrad links am Gehäuse.
+	detail.box(_material(COLOR_RED, 0.0, 0.2), Vector3(0.008, 0.034, 0.034), Vector3(-0.03, 0.022, 0.06))
+	detail.box(_material(COLOR_GOLD, 0.25, 0.7), Vector3(0.014, 0.012, 0.012), Vector3(-0.034, 0.022, 0.06))
+	var stock: Vector3 = Vector3(0.05, 0.075, 0.2)
+	var stock_at: Vector3 = Vector3(0.0, 0.01, 0.23)
+	_d_edges(detail, _hi(COLOR_RED), stock, stock_at)
+	_d_side(detail, _material(COLOR_YELLOW, 0.0, 0.1), stock, stock_at, 0.0, -0.004, 0.0, 0.03, 0.11)
+	_d_slots(detail, ink, stock, stock_at, 0.0, -0.004, -0.032, 3, 0.032, 0.03, 0.012)
+	_d_butt(detail, metal, Vector3(0.054, 0.1, 0.03), Vector3(0.0, 0.0, 0.34))
+	_d_studs(detail, steel, stock, stock_at, 0.0, [Vector2(0.024, 0.08)])
+	_flush(gun, detail)
+
+
+func _decorate_beam(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var line: StandardMaterial3D = _material(COLOR_SILVER.darkened(0.3), 0.0, 0.5)
+	var glow: StandardMaterial3D = _material(COLOR_RED, 1.6, 0.0)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.07, 0.1, 0.34)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.04)
+	_d_side(detail, line, body, at, 0.0, 0.038, 0.085, 0.004, 0.15)
+	_d_side(detail, glow, body, at, 0.0, 0.018, 0.1, 0.012, 0.1)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(0.036, 0.155), Vector2(-0.012, 0.155)])
+	_d_top(detail, line, body, at, 0.0, 0.0, 0.14, Vector3(0.04, 0.004, 0.03))
+	var stock: Vector3 = Vector3(0.05, 0.085, 0.24)
+	var stock_at: Vector3 = Vector3(0.0, 0.0, 0.25)
+	_d_side(detail, glow, stock, stock_at, 0.0, 0.022, 0.0, 0.006, 0.18)
+	_d_side(detail, steel, stock, stock_at, 0.0, -0.014, 0.0, 0.022, 0.1)
+	_d_butt(detail, _material(COLOR_GUNMETAL, 0.0, 0.7), Vector3(0.054, 0.12, 0.03), Vector3(0.0, -0.01, 0.38))
+	_flush(gun, detail)
+
+
+func _decorate_tesla(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var gold: StandardMaterial3D = _material(COLOR_GOLD, 0.25, 0.7)
+	var spark: StandardMaterial3D = _material(COLOR_CYAN, 1.6, 0.0)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.07, 0.1, 0.3)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.03)
+	_d_edges(detail, _hi(COLOR_NAVY), body, at)
+	_d_top(detail, spark, body, at, 0.0, 0.0, 0.09, Vector3(0.02, 0.006, 0.07))
+	for z: float in [-0.1, -0.06]:
+		_d_top(detail, gold, body, at, 0.0, 0.0, z, Vector3(0.014, 0.01, 0.014))
+	var stock: Vector3 = Vector3(0.05, 0.085, 0.26)
+	var stock_at: Vector3 = Vector3(0.0, 0.0, 0.25)
+	_d_edges(detail, _hi(COLOR_NAVY), stock, stock_at)
+	_d_side(detail, spark, stock, stock_at, 0.0, 0.004, 0.0, 0.006, 0.2)
+	_d_studs(detail, gold, stock, stock_at, 0.0, [Vector2(-0.024, 0.09), Vector2(-0.024, -0.09)])
+	_d_butt(detail, steel, Vector3(0.054, 0.12, 0.03), Vector3(0.0, -0.01, 0.39))
+	_flush(gun, detail)
+
+
+func _decorate_lmg(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.065, 0.11, 0.44)
+	var at: Vector3 = Vector3(0.0, 0.02, -0.06)
+	_d_edges(detail, _hi(COLOR_OLIVE), body, at)
+	_d_slots(detail, ink, body, at, 0.0, 0.012, -0.19, 6, 0.022, 0.03, 0.008)
+	_d_studs(detail, steel, body, at, 0.0, [Vector2(-0.04, 0.19), Vector2(0.036, 0.19), Vector2(-0.04, -0.2)])
+	var cover: Vector3 = Vector3(0.069, 0.025, 0.2)
+	var cover_at: Vector3 = Vector3(0.0, 0.085, 0.0)
+	_d_top(detail, metal, cover, cover_at, 0.0, 0.0, 0.07, Vector3(0.03, 0.008, 0.04))
+	_d_edges(detail, metal, cover, cover_at)
+	var stock: Vector3 = Vector3(0.05, 0.09, 0.3)
+	var stock_at: Vector3 = Vector3(0.0, 0.0, 0.31)
+	_d_edges(detail, _hi(COLOR_OLIVE), stock, stock_at)
+	_d_side(detail, steel, stock, stock_at, 0.0, 0.0, 0.0, 0.03, 0.13)
+	_d_studs(detail, _material(COLOR_GOLD, 0.25, 0.7), stock, stock_at, 0.0, [Vector2(0.0, 0.0)])
+	_d_butt(detail, metal, Vector3(0.054, 0.13, 0.03), Vector3(0.0, -0.01, 0.47))
+	_flush(gun, detail)
+
+
+func _decorate_auto_shotgun(gun: Node3D) -> void:
+	var steel: StandardMaterial3D = _material(COLOR_STEEL, 0.0, 0.6)
+	var metal: StandardMaterial3D = _material(COLOR_GUNMETAL, 0.0, 0.7)
+	var ink: StandardMaterial3D = _material(COLOR_INK, 0.0, 0.2)
+	var yellow: StandardMaterial3D = _material(COLOR_YELLOW, 0.3, 0.2)
+	var detail: Detail = Detail.new()
+	var body: Vector3 = Vector3(0.066, 0.1, 0.36)
+	var at: Vector3 = Vector3(0.0, 0.015, -0.02)
+	_d_edges(detail, _hi(COLOR_SKY), body, at)
+	_d_side(detail, ink, body, at, 0.0, -0.02, 0.0, 0.026, 0.09)
+	_d_studs(detail, yellow, body, at, 0.0, [Vector2(-0.036, 0.15), Vector2(-0.036, -0.15), Vector2(0.038, 0.15)])
+	_d_top(detail, steel, body, at, 0.0, 0.0, 0.14, Vector3(0.024, 0.014, 0.02))
+	_d_rail(detail, steel, metal, body, at, 0.0, -0.14, 0.08, 0.02)
+	var stock: Vector3 = Vector3(0.05, 0.095, 0.3)
+	var stock_at: Vector3 = Vector3(0.0, -0.01, 0.3)
+	_d_edges(detail, _hi(COLOR_SKY), stock, stock_at, -0.08)
+	_d_side(detail, _material(COLOR_WHITE, 0.0, 0.1), stock, stock_at, -0.08, 0.0, 0.0, 0.02, 0.17)
+	_d_butt(detail, metal, Vector3(0.054, 0.13, 0.03), Vector3(0.0, -0.025, 0.46))
+	_flush(gun, detail)
 
 
 func _new_gun(slot: HandSlot, id: String) -> Node3D:
@@ -1684,20 +2209,68 @@ func _add_muzzle(slot: HandSlot, gun: Node3D, id: String, at: Vector3) -> void:
 
 
 ## Rechte Hand am Griff mit Unterarm im Glitzer-Sakko, der nach unten rechts aus dem Bild läuft.
-## (Bei der gespiegelten linken Waffe wird daraus die linke Hand.)
+## (Bei der gespiegelten linken Waffe wird daraus die linke Hand.) Die Kamera sieht die Waffe von
+## links oben: Zu sehen sind Daumen und Fingerkuppen auf der linken Seite, der Handrücken hinter
+## dem Griff und die Manschette. Zwischen den Fingern bleibt ein Spalt, durch den der Griff scheint.
 func _add_grip_hand(gun: Node3D, at: Vector3) -> void:
-	_box(gun, Vector3(0.078, 0.095, 0.09), at, _material(COLOR_SKIN, 0.0, 0.0))
-	var arm: MeshInstance3D = _box(gun, Vector3(0.09, 0.09, 0.44), at + Vector3(0.04, -0.09, 0.22),
-		_material(COLOR_SLEEVE, 0.0, 0.1))
-	arm.rotation = Vector3(0.42, 0.16, 0.0)
+	var skin: StandardMaterial3D = _material(COLOR_SKIN, 0.0, 0.0)
+	var shade: StandardMaterial3D = _material(COLOR_SKIN_SHADE, 0.0, 0.0)
+	var hand: Node3D = Node3D.new()
+	hand.name = "GripHand"
+	hand.position = at
+	hand.rotation.x = HAND_GRIP_TILT
+	gun.add_child(hand)
+	# Handrücken hinter dem Griff und Handfläche auf der rechten Seite.
+	_box(hand, Vector3(0.08, 0.088, 0.034), Vector3(0.0, 0.002, 0.05), skin)
+	_box(hand, Vector3(0.03, 0.09, 0.082), Vector3(0.037, 0.0, 0.006), skin)
+	# Drei Finger um die Vorderseite des Griffs, die Kuppen liegen links an.
+	for i: int in 3:
+		var y: float = 0.012 - FINGER_PITCH * float(i)
+		var length: float = 0.086 - 0.005 * float(i)
+		_box(hand, Vector3(length, FINGER_THICKNESS, 0.03), Vector3(0.04 - length * 0.5, y, -0.05), skin)
+		_box(hand, Vector3(0.016, FINGER_THICKNESS, 0.036), Vector3(-0.037 + 0.002 * float(i), y, -0.026), shade)
+	# Daumen: Ballen hinten links, das Glied zeigt an der Waffe entlang nach vorn.
+	_box(hand, Vector3(0.03, 0.05, 0.044), Vector3(-0.03, 0.014, 0.036), skin)
+	var thumb: MeshInstance3D = _box(hand, Vector3(0.022, 0.024, 0.078), Vector3(-0.036, 0.043, -0.008), skin)
+	thumb.rotation.x = 0.16
+	_add_sleeve(gun, "ArmGrip", at + Vector3(0.04, -0.09, 0.22), Vector3(0.42, 0.16, 0.0), 0.09, 0.44, 1.0)
 
 
-## Linke Hand einer Zweihand-Waffe (Vorderschaft, Tragegriff) mit Unterarm nach unten links.
+## Linke Hand einer Zweihand-Waffe (Vorderschaft, Tragegriff) mit Unterarm nach unten links: Die
+## Handfläche stützt von unten, der Daumen liegt links an, die Finger greifen rechts hoch.
 func _add_support_hand(parent: Node3D, at: Vector3) -> void:
-	_box(parent, Vector3(0.085, 0.07, 0.1), at, _material(COLOR_SKIN, 0.0, 0.0))
-	var arm: MeshInstance3D = _box(parent, Vector3(0.085, 0.085, 0.42), at + Vector3(-0.125, -0.1, 0.17),
-		_material(COLOR_SLEEVE, 0.0, 0.1))
-	arm.rotation = Vector3(0.5, -0.62, 0.0)
+	var skin: StandardMaterial3D = _material(COLOR_SKIN, 0.0, 0.0)
+	var shade: StandardMaterial3D = _material(COLOR_SKIN_SHADE, 0.0, 0.0)
+	var hand: Node3D = Node3D.new()
+	hand.name = "SupportHand"
+	hand.position = at
+	parent.add_child(hand)
+	_box(hand, Vector3(0.085, 0.042, 0.1), Vector3(0.0, -0.014, 0.0), skin)
+	_box(hand, Vector3(0.03, 0.04, 0.05), Vector3(-0.04, 0.0, 0.024), skin)
+	var thumb: MeshInstance3D = _box(hand, Vector3(0.022, 0.056, 0.026), Vector3(-0.047, 0.026, -0.016), skin)
+	thumb.rotation.x = -0.35
+	for i: int in 4:
+		_box(hand, Vector3(0.02, 0.058, FINGER_THICKNESS - 0.002), Vector3(0.047, 0.02, -0.039 + 0.026 * float(i)), shade)
+	_add_sleeve(parent, "ArmSupport", at + Vector3(-0.125, -0.1, 0.17), Vector3(0.5, -0.62, 0.0), 0.085, 0.42, -1.0)
+
+
+## Unterarm im Glitzer-Sakko: Ärmel, weiße Manschette am Handgelenk mit goldenem Knopf und drei
+## Pailletten auf der Seite, die zur Kamera zeigt (side = 1 rechter Arm, -1 linker Arm).
+func _add_sleeve(parent: Node3D, node_name: String, at: Vector3, turn: Vector3, width: float, length: float, side: float) -> void:
+	var arm: Node3D = Node3D.new()
+	arm.name = node_name
+	arm.position = at
+	arm.rotation = turn
+	parent.add_child(arm)
+	var front: float = -length * 0.5
+	_box(arm, Vector3(width, width, length), Vector3.ZERO, _material(COLOR_SLEEVE, 0.0, 0.1))
+	_box(arm, Vector3(width + 0.012, width + 0.012, 0.04), Vector3(0.0, 0.0, front + 0.035), _material(COLOR_WHITE, 0.0, 0.0))
+	_box(arm, Vector3(width + 0.004, width + 0.004, 0.012), Vector3(0.0, 0.0, front + 0.068), _material(COLOR_GOLD, 0.5, 0.7))
+	_box(arm, Vector3(0.006, 0.018, 0.018), Vector3(-side * (width * 0.5 + 0.008), 0.0, front + 0.035), _material(COLOR_GOLD, 1.2, 0.7))
+	var sequins: Array[Color] = [COLOR_PINK, COLOR_CYAN, COLOR_YELLOW]
+	for i: int in sequins.size():
+		_box(arm, Vector3(0.016, 0.004, 0.016), Vector3(-side * 0.018 * float(i - 1), width * 0.5 + 0.001, front + 0.11 + 0.055 * float(i)),
+			_material(sequins[i], 1.4, 0.0))
 
 
 func _box(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> MeshInstance3D:

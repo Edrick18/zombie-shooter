@@ -78,6 +78,8 @@ func _run() -> void:
 	_game.set("progress_file_enabled", false)
 	# Auch die Einstellungen nicht: Das Einstellungs-Menü speichert beim Schließen.
 	(load("res://scripts/game/settings.gd") as GDScript).set("write_enabled", false)
+	# Auch die Merkliste der Shader im Spielordner bleibt, wie sie ist.
+	(load("res://scripts/game/fx/shader_keep.gd") as GDScript).set("user_file_enabled", false)
 	(_game.get("progress") as RefCounted).set("unlock_all", true)
 	# Fundstücke kommen hier heil an: Die Messung räumt selbst ein und repariert nichts.
 	_game.set("broken_loot", false)

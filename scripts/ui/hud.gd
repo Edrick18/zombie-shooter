@@ -22,6 +22,7 @@ const UpgradeDefs := preload("res://scripts/core/upgrade_defs.gd")
 const WeaponDefs := preload("res://scripts/core/weapon_defs.gd")
 const ItemDefs := preload("res://scripts/core/item_defs.gd")
 const UpgradeState := preload("res://scripts/core/upgrade_state.gd")
+const HudPointers := preload("res://scripts/ui/hud_pointers.gd")
 
 ## Ebene des HUD. Kistenwahl 10, Pausemenü 20, Game Over 30 liegen darüber.
 const LAYER: int = 1
@@ -1072,6 +1073,8 @@ var reload_bar: SlantBar
 var reload_label: Label
 var crosshair: Crosshair
 var hit_marker: HitMarker
+## Richtungsanzeigen (Abschnitt 31): Schadensrichtung und Marken der letzten Zombies.
+var pointers: HudPointers
 ## "KOPFSCHUSS!" oder "ELITE ERLEDIGT!" über dem Fadenkreuz.
 var kill_label: Label
 ## Plakette des Interaktions-Hinweises (unsichtbar bei leerem Text).
@@ -1189,6 +1192,7 @@ func _build() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(root)
 	_build_vignette()
+	_build_pointers()
 	_build_wave_box()
 	_build_points()
 	_build_health()
@@ -1466,6 +1470,13 @@ func _build_weapon() -> void:
 	magazine_label = hand_boxes[0].get_node("AmmoRow/Magazine") as Label
 
 
+## Die Richtungsanzeigen füllen das Bild und liegen unter allen anderen Teilen des HUD.
+func _build_pointers() -> void:
+	pointers = HudPointers.new()
+	pointers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	root.add_child(pointers)
+
+
 func _build_center() -> void:
 	_center = Control.new()
 	_center.name = "Center"
@@ -1610,6 +1621,7 @@ func _connect_events() -> void:
 	Events.zombies_left_changed.connect(_on_zombies_left_changed)
 	Events.player_health_changed.connect(_on_player_health_changed)
 	Events.player_damaged.connect(_on_player_damaged)
+	Events.player_struck.connect(pointers.note_strike)
 	Events.player_shield_changed.connect(_on_player_shield_changed)
 	Events.dash_charges_changed.connect(_on_dash_charges_changed)
 	Events.revive_charges_changed.connect(_on_revive_charges_changed)
@@ -1631,6 +1643,7 @@ func _connect_events() -> void:
 # --- Zustand auf Anfang ---------------------------------------------------------------
 
 func _reset() -> void:
+	pointers.clear()
 	if _banner_tween != null and _banner_tween.is_valid():
 		_banner_tween.kill()
 	_banner_queue.clear()
@@ -1848,6 +1861,7 @@ func _on_wave_started(wave: int, total_zombies: int) -> void:
 
 
 func _on_wave_cleared(_wave_number: int) -> void:
+	pointers.set_zombies_left(-1)
 	_set_zombies_text("GESCHAFFT!", COL_GREEN)
 	pop(zombies_label, 1.4, 0.3)
 
@@ -1859,6 +1873,7 @@ func _on_zombies_left_changed(left: int) -> void:
 
 func _set_zombies_left(left: int) -> void:
 	var count: int = maxi(left, 0)
+	pointers.set_zombies_left(count)
 	var text: String = "NOCH 1 ZOMBIE" if count == 1 else "NOCH %d ZOMBIES" % count
 	_set_zombies_text(text, COL_YELLOW if count <= 3 else COL_WHITE)
 
@@ -1886,6 +1901,7 @@ func _on_player_health_changed(hp: float, max_hp: float) -> void:
 
 
 func _on_player_damaged(amount: float) -> void:
+	pointers.confirm_strike()
 	_damage_flash = clampf(_damage_flash + 0.45 + amount / 60.0, 0.0, 1.0)
 	pop(health_label, 1.35, 0.25)
 
@@ -2515,6 +2531,7 @@ func _on_run_started() -> void:
 
 
 func _on_game_over(_stats: Dictionary) -> void:
+	pointers.clear()
 	# Unter dem Game-Over-Bildschirm bleibt nur der ruhige Teil des HUD stehen.
 	_center.visible = false
 	prompt_panel.visible = false

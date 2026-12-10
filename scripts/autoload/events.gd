@@ -117,6 +117,12 @@ signal item_repaired(uid: int)
 ## amount: das Material, das es dafür gab. Kommt nach build_changed und materials_changed.
 @warning_ignore("unused_signal")
 signal item_scrapped(uid: int, amount: int)
+# --- Abschnitt 31 ---
+## Ein Zombie an dieser Stelle schlägt gerade nach dem Spieler: kommt direkt vor player.take_damage.
+## Ob der Schlag Schaden macht (Unverwundbarkeit, Ausweichsprung), sagt erst player_damaged im
+## selben Physik-Schritt. Nur für die Anzeige der Schadensrichtung.
+@warning_ignore("unused_signal")
+signal player_struck(position: Vector3)
 ## "" = keine Anzeige.
 @warning_ignore("unused_signal")
 signal interact_prompt_changed(text: String)

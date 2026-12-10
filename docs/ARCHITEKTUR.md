@@ -3016,3 +3016,230 @@ Behebt die offenen Punkte aus 24.7, 27.5 und 27.8. Wo diese widersprechen, gilt 
 - Beim Verschrotten erklingen Zerknüllen und Klimpern weiter gleichzeitig (27.8): Erst anhören.
 - Balance: nichts angefasst. Zwei Quotenhammer beidhändig, Sprinten rückwärts und die
   großzügigen Punkte warten auf die Rückmeldung nach dem Probespielen.
+
+## 31. Richtungsanzeigen im HUD (Stand 2026-12-09, nach v0.3.1)
+
+Zwei Hilfen, beide nur Anzeige. Keine Spielregel und keine Zahl aus `balance.gd` ändert sich.
+
+### 31.1 Was der Spieler sieht
+
+- **Schadensrichtung:** Trifft ein Zombie den Spieler, steht 1,1 s lang ein roter Bogen um die
+  Bildmitte (Abstand 118 Punkte). Oben heißt vorn, unten hinten. Der Bogen dreht sich mit, wenn
+  der Spieler sich dreht. Höchstens vier Bögen, zwei Schläge aus fast derselben Richtung
+  (0,3 rad) teilen sich einen.
+- **Letzte Zombies:** Sind höchstens drei Zombies der Welle übrig (`LAST_ZOMBIES`), bekommt jeder
+  lebende eine gelbe Marke. Im Bild schwebt ein Winkel über seinem Kopf, auch durch Wände.
+  Außerhalb des Bilds zeigt ein Pfeil am Bildrand in seine Richtung. Nach der Welle und beim
+  Game Over sind die Marken weg.
+
+### 31.2 Technik
+
+- Neu `scripts/ui/hud_pointers.gd` (Control, füllt das Bild, liegt unter allen anderen Teilen des
+  HUD): `note_strike(spot)`, `confirm_strike()`, `add_hit(spot)`, `hit_count()`,
+  `set_zombies_left(left)`, `marks_wanted()`, `edge_angles()`, `clear()`, statisch
+  `ring_angle(origin, forward, right, target)` (0 = vorn, positiv = rechts) und
+  `edge_point(angle, area, margin)`. `view_override` ersetzt in Tests die Kamera.
+- Die Anzeige rechnet nur mit der Drehung um die Hochachse (waagerechte Blickrichtung der
+  Kamera): Der Blick nach oben oder unten verschiebt die Bögen nicht.
+- Sie läuft nur, solange ein Bogen steht oder Marken gewünscht sind (`set_process`).
+- Neues Signal `Events.player_struck(position: Vector3)` (Events hat damit 48 Signale): Der
+  Zombie sendet es in `zombie.gd` direkt vor `target.take_damage`. Ob der Schlag Schaden macht,
+  sagt erst `player_damaged` im selben Physik-Schritt: Das HUD merkt den Schlag
+  (`note_strike`) und macht ihn bei `player_damaged` zum Bogen (`confirm_strike`). Die
+  Signatur von `player.take_damage(amount)` bleibt, weil Tests eigene Ziele mit einem
+  Argument benutzen.
+- `hud.gd`: Feld `pointers`, `_build_pointers()`. Gefüttert aus `player_struck`,
+  `player_damaged`, `zombies_left_changed`, `wave_started`, `wave_cleared`, `run_started`,
+  `game_over`.
+
+### 31.3 Prüfung
+
+- Neu `tests/test_hud_pointers.gd` (48 Prüfungen): Winkel und Randpunkte, Schlag gemerkt,
+  bestätigt, verworfen, Zusammenlegen, Obergrenze und Verfallen der Bögen, Marken je nach
+  übrigen Zombies, sterbende Zombies ohne Marke, Anbindung ans HUD, Reihenfolge im Quelltext
+  von `zombie.gd`. `run_tests.ps1`: 24 Dateien, alle bestanden.
+- `tests/capture_game.gd` hat das Bild `06c_pointers` (Schlag von hinten, drei Zombies übrig).
+  Angesehen: Bogen, Pfeil am Rand und Winkel über den Köpfen stimmen.
+- `tests/perf_game.gd` mit „Sicher“: 22 Material-Arten wie zuvor, 4 Bilder über 25 ms, längstes
+  33 ms (vor diesem Stand 1 Bild, 30 ms). Während der Messung liefen fremde Godot-Tests auf
+  dem Rechner: Der Unterschied ist damit nicht belegt und nicht widerlegt.
+- Offen: Im echten Kampf hat die Anzeigen niemand gesehen. Größe, Dauer und die Grenze von
+  drei Zombies sind gesetzt, nicht erprobt.
+
+## 32. Grafik: Bodenschatten, Hände, Requisiten (Stand 2026-12-10, nach v0.3.1)
+
+Nur Optik. Keine Spielregel, keine Kollision und keine Zahl aus `balance.gd` ändert sich.
+
+### 32.1 Was der Spieler sieht
+
+- **Bodenschatten:** Unter jedem Zombie liegt eine weiche dunkle Scheibe. Er steht damit sichtbar
+  auf dem Boden, auch dort, wo der Schatten des Lichts `ShadowKey` blass ist. In der Luft (Sprung,
+  Fall) und beim Tod ist die Scheibe weg.
+- **Hände der Ich-Sicht:** Statt eines hautfarbenen Klotzes eine Hand mit Handrücken, drei
+  Fingern samt Kuppen, Daumen und Daumenballen. Der Unterarm hat eine weiße Manschette, einen
+  goldenen Streifen, einen Manschettenknopf und drei leuchtende Pailletten. Die Stützhand der
+  Zweihand-Waffen hat Handfläche, Daumen und vier Finger.
+- **Kandidatenpulte:** dunkler Sockel, goldene Kante unter der Platte, auf beiden Seiten ein dunkles
+  Feld mit zwei Leuchtleisten und der Nummer „1“ oder „2“.
+- **Kulissenwände** („?“ und „!“): dunkle Fußleiste, Leuchtleiste auf der Oberkante, zwei Stützfüße.
+
+### 32.2 Technik
+
+- `zombie.gd`: `_build_ground_shadow()` hängt den Knoten `GroundShadow` an den Zombie selbst
+  (nicht an den Körper, er zuckt nicht mit). Ein Netz für alle (`_ground_shadow_mesh`, Radius 1,
+  Mitte, Ring auf halbem Weg, Rand, Deckkraft in den Ecken), gestreckt auf
+  `body_radius * GROUND_SHADOW_RADIUS` (1,7). Sichtbar nur bei `is_on_floor()`, gesetzt am Ende
+  des Physikschritts. Ein Zeichenaufruf mehr je Zombie.
+- Neue Material-Art `shading_mode=0,transparency=1,vertex_color_use_as_albedo=1` (unbeleuchtet,
+  durchsichtig, Farben aus den Ecken). `data/shader_warmup.json` hat damit 23 Arten.
+- `view_model.gd`: `_add_grip_hand` baut den Knoten `GripHand` (geneigt wie der Griff,
+  `HAND_GRIP_TILT`), `_add_support_hand` den Knoten `SupportHand`, neu `_add_sleeve` die
+  Unterarme `ArmGrip` und `ArmSupport`. Alles aus Würfeln mit den vorhandenen Materialien, keine
+  neue Material-Art. Je Griffhand 17 Netze statt 2, je Stützhand 14 statt 2.
+- `level_builder.gd`: `_dress_podium(podium, number)` und `_dress_set_flat(flat, light)` hängen
+  Schmuck ohne Kollision an den Körper der Requisite. Die Leuchtleisten fasst der Baumeister mit
+  anderen Leuchtflächen zusammen, sie sind kein eigener Knoten.
+- Schreibsperre der Werkzeuge erweitert: `ShaderKeep.user_file_enabled` (Standard `true`). Bei
+  `false` schreibt `save_list(USER_LIST)` nicht. `capture_game.gd`, `perf_game.gd` und
+  `perf_late.gd` setzen es auf `false`. Anlass: `perf_game.gd` hat beim Lernen der neuen
+  Material-Art `shader_warmup.json` im Spielordner des Nutzers überschrieben (zurückgesetzt auf
+  den alten Inhalt, per md5 geprüft).
+- Fund: Auch ein Probestart der fertigen EXE schreibt diese Datei, sobald das Spiel eine neue
+  Material-Art kennt. Das ist das Spiel selbst und lässt sich nicht sperren. Nach einem
+  Probestart die Datei prüfen und zurücksetzen.
+
+### 32.3 Prüfung
+
+- Tests: `test_zombies_waves.gd` (`_test_ground_shadow`, Grenzen der Netze je Zombie 15 und 18
+  statt 14 und 17), `test_player_weapons.gd` (Griffhand, Unterarm, Stützhand je Waffe),
+  `test_level.gd` (`_test_set_dressing`), `test_settings_shaders.gd` (Sperre der Merkliste).
+  `run_tests.ps1`: 24 Dateien, alle bestanden.
+- Bilder angesehen (`capture_game.gd`, dazu eine Probe mit drei Waffen): Schatten, Hände, Pulte
+  und Kulissen stimmen.
+- `perf_game.gd` mit „Sicher“: 23 Material-Arten, vorgewärmt in 352 ms, 4 Bilder über 25 ms,
+  längstes 29,8 ms (Stand davor: 4 Bilder, 33 ms). 777 Zeichenaufrufe am Ende der Messung statt
+  740. Kein Ruckler beim Erscheinen der Zombies.
+- Offen: Im Spiel hat es niemand gesehen. Nicht angefasst: Waffenmodelle selbst, Zombies, Licht,
+  die Nebenräume. Der Nutzer spielt mit Kantenglättung 8-fach, die Werkzeug-Bilder sind ohne.
+
+## 33. Grafik: Details an den Waffen der Ich-Sicht (Stand 2026-12-10, nach v0.3.1)
+
+Nur Optik. Werte, Pose, Mündung und Nachlade-Bewegung der Waffen sind unverändert.
+
+### 33.1 Was der Spieler sieht
+
+Alle 19 Waffen waren glatte, einfarbige Kästen. Jetzt hat jede je nach Bauart:
+
+- helle Lichtkanten auf den oberen Längskanten von Gehäuse, Handschutz und Schaft,
+- dunkle Schlitze (Kühlung, Griffrillen am Schlitten) und ein Auswurffenster,
+- Nieten, Zierplatten und Leuchtstreifen an den Seiten,
+- Aufsätze oben (Kimme, Verschlusshebel, Schiene mit Querkerben, Türme am Zielfernrohr),
+- drei Rillen auf der Schaftkappe.
+
+Einzelnes: Warnschild und Schiene am Raketenwerfer, Druckanzeige an der Nagelpistole, Ventilrad
+am Flammenwerfer, Stummelschaft am Granatwerfer, Bänder am Magazin der Maschinenpistole,
+leuchtende Anzeige auf der Teslakanone, Beschriftungsfeld am Munitionskasten der Minigun.
+
+### 33.2 Technik (`view_model.gd`)
+
+- Innere Klasse `Detail` sammelt Quader je Material (`box`, `box_on` für eine Stelle im Raum
+  eines geneigten Kastens). `_flush(parent, detail)` macht daraus je Material ein Netz
+  (`Detail0`, `Detail1`, ...), `merged_boxes(boxes)` baut es (24 Ecken und 12 Dreiecke je Quader,
+  Normalen nach außen). So kosten 20 bis 40 kleine Teile je Waffe nur 2 bis 10 Zeichenaufrufe.
+- Bausteine: `_d_edges`, `_d_side`, `_d_slots`, `_d_studs`, `_d_top`, `_d_rail`, `_d_butt`, dazu
+  `_hi(color)` für die aufgehellte Farbe eines Gehäuses. Je Waffe eine Funktion
+  `_decorate_<id>`, aufgerufen im Bauer direkt vor `_add_muzzle`.
+- Details an beweglichen Teilen hängen am Teil und fahren mit (Schlitten der Pistolen, Magazin
+  der Maschinenpistole, Läufe der abgesägten Flinte, Munitionskasten der Minigun).
+- Materialien kommen aus `_material(...)`: keine neue Material-Art, weiter 23.
+
+### 33.3 Prüfung
+
+- `test_player_weapons.gd`: Geometrie von `merged_boxes` (Zahl der Ecken, Normalen nach außen,
+  Drehsinn, Lage und Größe), je Waffe 2 bis 10 Detail-Netze mit Material und ohne Schatten.
+  `run_tests.ps1`: 24 Dateien, alle bestanden.
+- Alle 19 Waffen einzeln fotografiert und angesehen (vorher und nachher).
+- `perf_game.gd` mit „Sicher“: 23 Material-Arten, 2 Bilder über 25 ms, längstes 29,8 ms, Mittel
+  im Dauerfeuer 4,40 ms (Stand davor 4,62 ms): kein messbarer Preis.
+- Offen: Im Spiel hat es niemand gesehen. Beidhändig (gespiegelte linke Waffe) und während des
+  Nachladens ist kein Bild aufgenommen. Die Grundformen der Waffen sind dieselben Würfel und
+  Zylinder wie vorher.
+
+## 34. Grafik: Schmuck der vier Nebenräume (Stand 2026-12-10, nach v0.3.1)
+
+Nur Optik: kein Teil hat eine Kollision, kein Teil ist ein Licht, das Navigationsnetz ist gleich.
+
+### 34.1 Was der Spieler sieht
+
+- **Alle vier Räume:** Leuchtleiste am Fuß der Wände in der Farbe des Raums, an Türen und
+  Zombie-Eingängen unterbrochen.
+- **Backstage:** zwei Plakate („HEUTE LIVE“, „RUHE! SENDUNG“), zwei abgestellte Kulissen,
+  drei Sandsäcke an Seilen über Kopfhöhe, Marken aus Leuchtband am Boden.
+- **Kantine:** zwei Wimpelketten unter der Decke, Wanduhr, Werbetafel („NACHSCHLAG, NUR FÜR
+  GEWINNER“).
+- **Garderobe:** runder Teppich unter dem Leuchter, drei Porträts auf goldener Tafel
+  („UNSERE STARS“).
+- **Regieraum:** Quoten-Tafel mit steigenden Balken, Schallschutz mit Leuchtlinie, Uhr („20:15“),
+  Kabelbrücken in Warnfarben am Boden, rote Lampe über der Tür zur Bühne.
+
+### 34.2 Technik (`level_builder.gd`)
+
+- `_wall_point`, `_wall_box`, `_wall_label`: Teile an einer der vier Wände eines Raums
+  (`"inner"`, `"outer"`, `"north"`, `"south"`), in der Schreibweise u/v von `_room_point`, damit
+  östliche und westliche Räume gleich beschrieben werden. `_disc` für flache Scheiben.
+- `_add_skirting(zone, room)` für die Leuchtleiste, je Raum `_dress_<raum>`, aufgerufen in
+  `_build_room` nach den Requisiten.
+- Leuchtende Kleinteile (Leisten, Wimpel, Balken, Marken, Porträt-Figuren) sind unbeleuchtet und
+  werden von `_merge_unshaded` je Material zu einem Netz zusammengefasst. Beleuchtet sind nur
+  wenige große Teile (Tafeln, Kulissen, Teppich, Kabelbrücken).
+- Liegendes bleibt unter 0,025 m, also unter dem Bodenschatten der Zombies (0,03 m).
+- Keine neue Material-Art: weiter 23.
+
+### 34.3 Prüfung
+
+- `test_level.gd`, `_test_room_dressing`: je Raum die Teile, ohne Kollision und Schatten, zwischen
+  Boden und Decke, die Schriften, zusammengefasste Kleinteile. `run_tests.ps1`: 24 Dateien, alle
+  bestanden.
+- Jeder Raum aus zwei Ecken fotografiert, vorher und nachher.
+- Kosten: je nach Blick 16 bis 53 Zeichenaufrufe mehr (rund 5 %), gezählt mit und ohne Schmuck in
+  denselben zehn Ansichten.
+- Offen: Die Bildzeiten ließen sich nicht vergleichen. Während der Messung liefen auf dem Rechner
+  ein lokales Sprachmodell (llama-server) und ein zweites Godot, `perf_game.gd` schwankte auch ohne
+  den Schmuck stark (einmal 39 Bilder über 25 ms). Die Messung ist auf ruhigem Rechner zu
+  wiederholen. Im Spiel hat es niemand gesehen.
+
+## 35. Grafik: Details an den Zombies (Stand 2026-12-10, nach v0.3.1)
+
+Nur Optik. Trefferzonen, Kollision, Bewegung, Werte und Netzzahl sind unverändert.
+
+### 35.1 Was der Spieler sieht
+
+- **Kandidat:** Gürtel mit Messing-Schnalle, Hemdkragen, Taschen und Knöpfe, je nach Variante
+  Blutflecken, Rippen im Riss, freigelegte Wirbel am Rücken, Nähte an Wange oder Stirn, eine offene
+  Stelle am Schädel, Fingernägel, Daumen, Armband, Bisswunden, Sohlen und Schnürsenkel.
+- **Kabelträger:** Schlüsselband mit Ausweis, Klebeband-Rolle oder Funk-Antenne, umwickelte
+  Handgelenke oder Schweißband, Ellbogen- und Knieschoner, Streifen an Hose und Socken,
+  Adern, Zunge, Lämpchen am Kopfhörer.
+- **Showmaster:** Pailletten, großer Stern auf dem Rücken, breiter Gürtel, Rosette, Fransen an
+  den Schultern, zurückgekämmtes Haar, Goldzahn, Galonstreifen, Lackkappen, Würfel am Mikrofon.
+
+### 35.2 Technik (`zombie_look.gd`)
+
+- Abschnitt „Feinheiten“ am Ende: `_trim_<teil>` je Körperteil, aufgerufen im jeweiligen Bauer vor
+  der Rückgabe. Alles kommt in dasselbe `Part`, also **keine** neuen Netze, Materialien oder
+  Zeichenaufrufe.
+- `_skin_z(m, y, x)` ist die Oberfläche des Rumpfs (Zehneck), `_on_torso` und `_on_limb` setzen flache
+  Teile darauf, `_stripe` legt einen Streifen schräg auf ein verjüngtes Rohr (seitlich liegt dessen
+  Fläche bei 0,951 Radius, sonst steckt der Streifen oben und schwebt unten).
+- `_build_thigh` bekommt zusätzlich `variant` und `side`.
+- Kosten: höchstens 8700 statt 5300 Ecken je Figur. Die zwölf Netz-Sätze entstehen zusammen in
+  15,9 ms statt 12,5 ms, einer in höchstens 1,8 ms.
+
+### 35.3 Prüfung
+
+- `test_zombies_waves.gd`, `_test_body_trim`: Rumpf-Oberfläche, je Figur elf Netze mit je einer
+  Fläche, Eckenzahl unter `CORNER_LIMIT` (10000), nichts ragt unter die Schuhsohle.
+  `run_tests.ps1`: 24 Dateien, alle bestanden.
+- Jede Art in allen vier Varianten nah fotografiert, vorher und nachher.
+- Offen: Bildzeiten nicht gemessen (zwei `llama-server` und ein zweites Godot liefen), im Spiel
+  hat es niemand gesehen.

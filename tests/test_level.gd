@@ -134,6 +134,8 @@ func _run() -> void:
 			_test_rooms_and_doors()
 			_test_spawn_markers()
 			_test_environment()
+			_test_set_dressing()
+			_test_room_dressing()
 			_test_lighting([], "Alle Räume zu")
 			await _test_show_lights()
 			await _test_player_spawn_free()
@@ -1056,6 +1058,74 @@ func _light_bounds(light: Light3D) -> AABB:
 	var length: float = spot.spot_range
 	var half: float = tan(deg_to_rad(spot.spot_angle)) * length
 	return spot.global_transform * AABB(Vector3(-half, -half, -length), Vector3(half * 2.0, half * 2.0, length))
+
+
+## Schmuck der Räume (Abschnitt 34): Jeder Raum hat seine Teile, kein Teil hat eine Kollision,
+## leuchtende Kleinteile sind zusammengefasst, Liegendes bleibt unter dem Bodenschatten der Zombies.
+func _test_room_dressing() -> void:
+	var wanted: Dictionary = {
+		"Zone2": ["PosterBoard", "PosterLive", "PosterQuiet", "SceneryFlatSky", "SceneryFlatField", "Sandbag"],
+		"Zone3": ["ClockFrame", "AdFrame", "AdBoard"],
+		"Zone4": ["RugRim", "Rug", "RugHeart", "PortraitBoard"],
+		"Zone5": ["RatingsBoard", "FoamPanelSouth", "FoamPanelOuter", "ClockCase", "CableDuctDesk", "CableDuctRacks"],
+	}
+	var texts: Dictionary = {
+		"Zone2": ["HEUTE\nLIVE", "RUHE!\nSENDUNG"], "Zone3": ["NACHSCHLAG", "NUR FÜR GEWINNER"],
+		"Zone4": ["UNSERE STARS"], "Zone5": ["QUOTE", "20:15"],
+	}
+	for zone_name: String in wanted:
+		var zone: Node3D = _level.get_node_or_null(zone_name) as Node3D
+		_check(zone != null, "Es gibt den Knoten Level/%s." % zone_name)
+		if zone == null:
+			continue
+		for part: String in wanted[zone_name]:
+			var mesh: MeshInstance3D = zone.get_node_or_null(part) as MeshInstance3D
+			_check(mesh != null and mesh.get_child_count() == 0 and mesh.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF,
+					"%s/%s ist ein Mesh ohne Kollision und ohne Schatten." % [zone_name, part])
+			if mesh != null:
+				var bounds: AABB = mesh.transform * mesh.get_aabb()
+				_check(bounds.position.y > -0.001 and bounds.end.y < Balance.ZONE2_SIZE.y,
+						"%s/%s liegt zwischen Boden und Decke." % [zone_name, part])
+				if part.begins_with("Rug") or part.begins_with("CableDuct"):
+					_check(bounds.end.y <= 0.025, "%s/%s liegt flach am Boden (Oberkante %.3f)." % [zone_name, part, bounds.end.y])
+		var found: Array[String] = []
+		for node: Node in zone.find_children("*", "Label3D", false, false):
+			found.append((node as Label3D).text)
+		for text: String in texts[zone_name]:
+			_check(found.has(text), "%s trägt die Schrift %s." % [zone_name, text.replace("\n", " ")])
+		# Leuchtleisten, Wimpel, Balken und Marken sind unbeleuchtet: Der Raum fasst sie zusammen.
+		var loose: int = 0
+		for pattern: String in ["Skirting*", "Pennant*", "TapeMark*", "RatingsBar*", "PortraitBody*", "PortraitHead*", "PortraitHair*"]:
+			loose += zone.find_children(pattern, "MeshInstance3D", false, false).size()
+		_check(loose == 0, "%s: Die leuchtenden Kleinteile sind zusammengefasst (einzeln übrig: %d)." % [zone_name, loose])
+		_check(zone.find_children("Unshaded*", "MeshInstance3D", false, false).size() >= 2, "%s hat zusammengefasste Leuchtnetze." % zone_name)
+
+
+## Schmuck der Requisiten (Abschnitt 32): Pulte mit Sockel, Leuchtleisten und Nummer, Kulissen
+## mit Fußleiste und Leuchtleiste. Nur Optik: kein Teil hat eine eigene Kollision.
+func _test_set_dressing() -> void:
+	var podiums: Array[Node] = _level.find_children("Podium*", "StaticBody3D", true, false)
+	_check(podiums.size() == 2, "Es gibt zwei Kandidatenpulte, waren %d." % podiums.size())
+	var numbers: Array[String] = []
+	for podium: Node in podiums:
+		var labels: Array[Node] = podium.find_children("PodiumNumber*", "Label3D", false, false)
+		_check(labels.size() == 2, "Ein Pult trägt seine Nummer auf beiden Seiten, waren %d." % labels.size())
+		if not labels.is_empty():
+			numbers.append((labels[0] as Label3D).text)
+		# Die Leuchtleisten fasst der Baumeister mit anderen Leuchtflächen zusammen: Sie sind kein eigener Knoten.
+		_check(podium.find_children("PodiumPanel*", "MeshInstance3D", false, false).size() == 2
+			and podium.get_node_or_null("PodiumBase") != null and podium.get_node_or_null("PodiumTrim") != null,
+			"Ein Pult hat Sockel, Kante und zwei dunkle Felder.")
+		_check(podium.find_children("*", "CollisionShape3D", true, false).size() == 1, "Der Schmuck eines Pults hat keine eigene Kollision.")
+	numbers.sort()
+	_check(numbers == ["1", "2"], "Die Pulte tragen die Nummern 1 und 2, waren %s." % str(numbers))
+	var flats: Array[Node] = _level.find_children("SetFlat*", "StaticBody3D", true, false)
+	_check(flats.size() == 2, "Es gibt zwei Kulissenwände, waren %d." % flats.size())
+	for flat: Node in flats:
+		_check(flat.get_node_or_null("SetFlatBase") != null
+			and flat.find_children("SetFlatFoot*", "MeshInstance3D", false, false).size() == 2,
+			"Eine Kulissenwand hat Fußleiste und zwei Füße.")
+		_check(flat.find_children("*", "CollisionShape3D", true, false).size() == 1, "Der Schmuck einer Kulissenwand hat keine eigene Kollision.")
 
 
 func _test_environment() -> void:

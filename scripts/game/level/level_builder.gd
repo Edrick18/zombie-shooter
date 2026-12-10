@@ -982,16 +982,17 @@ func _build_set_pieces(zone: Node3D) -> void:
 	_cast_shadows = true
 	# Zwei Kulissenwände.
 	var flat_a: Vector3 = Vector3(-5.2, 1.1, 2.6)
-	_solid(zone, "SetFlat", flat_a, Vector3(2.6, 2.2, 0.4), _pattern("bands", COLOR_GOLD, COLOR_ORANGE, 0.55, false), true, 24.0)
+	_dress_set_flat(_solid(zone, "SetFlat", flat_a, Vector3(2.6, 2.2, 0.4), _pattern("bands", COLOR_GOLD, COLOR_ORANGE, 0.55, false), true, 24.0), COLOR_RED)
 	_label_on_box(zone, "?", flat_a, 24.0, 0.21, 1.7, COLOR_RED, COLOR_WHITE)
 	var flat_b: Vector3 = Vector3(5.4, 1.1, 0.0)
-	_solid(zone, "SetFlat", flat_b, Vector3(2.6, 2.2, 0.4), _pattern("bands", COLOR_CYAN, Color(0.1, 0.4, 0.9), 0.55, false), true, -28.0)
+	_dress_set_flat(_solid(zone, "SetFlat", flat_b, Vector3(2.6, 2.2, 0.4), _pattern("bands", COLOR_CYAN, Color(0.1, 0.4, 0.9), 0.55, false), true, -28.0), COLOR_GOLD)
 	_label_on_box(zone, "!", flat_b, -28.0, 0.21, 1.7, COLOR_GOLD, COLOR_BLACK)
 	# Kandidatenpulte vor der Showtreppe.
 	for side: float in [-1.0, 1.0]:
 		var pos: Vector3 = Vector3(side * 1.9, 0.55, 0.4)
 		var yaw: float = -side * 12.0
-		_solid(zone, "Podium", pos, Vector3(1.0, 1.1, 0.7), _flat(Color(0.95, 0.3, 0.1) if side < 0.0 else Color(0.2, 0.75, 0.3)), true, yaw)
+		var podium: StaticBody3D = _solid(zone, "Podium", pos, Vector3(1.0, 1.1, 0.7), _flat(Color(0.95, 0.3, 0.1) if side < 0.0 else Color(0.2, 0.75, 0.3)), true, yaw)
+		_dress_podium(podium, "1" if side < 0.0 else "2")
 		_deco(zone, "PodiumTop", pos + Vector3(0.0, 0.58, 0.0), Vector3(1.12, 0.07, 0.82), _flat(COLOR_WHITE), yaw)
 		_deco(zone, "PodiumBuzzer", pos + Vector3(0.0, 0.68, 0.0), Vector3(0.3, 0.14, 0.3), _neon(COLOR_RED, NEON), yaw)
 	# Zwei Studiokameras nahe der Brüstung.
@@ -1007,6 +1008,31 @@ func _build_set_pieces(zone: Node3D) -> void:
 	# Glücksrad rechts vor der Brüstung: eine Stellwand mit einer bunten Scheibe.
 	_add_prize_wheel(zone, Vector3(_hx - 3.6, 0.0, 6.5), -38.0)
 	_cast_shadows = false
+
+
+## Schmuck eines Kandidatenpults (Abschnitt 32, nur Optik, keine Kollision): dunkler Sockel,
+## goldene Kante unter der Platte, auf beiden großen Seiten ein dunkles Feld mit Leuchtleisten
+## und der Nummer des Kandidaten. Das Pult ist 1,0 x 1,1 x 0,7 m groß.
+func _dress_podium(podium: StaticBody3D, number: String) -> void:
+	_child_box(podium, "PodiumBase", Vector3(0.0, -0.5, 0.0), Vector3(1.1, 0.1, 0.8), _flat(COLOR_DARK_METAL), false)
+	_child_box(podium, "PodiumTrim", Vector3(0.0, 0.49, 0.0), Vector3(1.05, 0.05, 0.75), _flat(COLOR_GOLD), false)
+	for face: float in [-1.0, 1.0]:
+		var z: float = face * 0.35
+		var where: String = "Front" if face > 0.0 else "Back"
+		_child_box(podium, "PodiumPanel" + where, Vector3(0.0, 0.02, z), Vector3(0.74, 0.62, 0.03), _flat(COLOR_BLACK), false)
+		_child_box(podium, "PodiumLightTop" + where, Vector3(0.0, 0.36, z), Vector3(0.82, 0.04, 0.05), _neon(COLOR_GOLD, NEON_SOFT), false)
+		_child_box(podium, "PodiumLightLow" + where, Vector3(0.0, -0.32, z), Vector3(0.82, 0.04, 0.05), _neon(COLOR_GOLD, NEON_SOFT), false)
+		var label: Label3D = _label(podium, number, Vector3(0.0, 0.02, face * 0.37), 0.0 if face > 0.0 else 180.0, 0.46, COLOR_WHITE, COLOR_BLACK)
+		label.name = "PodiumNumber" + where
+
+
+## Schmuck einer Kulissenwand (Abschnitt 32, nur Optik, keine Kollision): dunkle Fußleiste,
+## Leuchtleiste oben und zwei Stützfüße quer zur Wand. Die Wand ist 2,6 x 2,2 x 0,4 m groß.
+func _dress_set_flat(flat: StaticBody3D, light: Color) -> void:
+	_child_box(flat, "SetFlatBase", Vector3(0.0, -1.02, 0.0), Vector3(2.68, 0.16, 0.48), _flat(COLOR_DARK_METAL), false)
+	_child_box(flat, "SetFlatLight", Vector3(0.0, 1.12, 0.0), Vector3(2.68, 0.06, 0.46), _neon(light, NEON_SOFT), false)
+	for side: float in [-1.0, 1.0]:
+		_child_box(flat, "SetFlatFootLeft" if side < 0.0 else "SetFlatFootRight", Vector3(side * 1.05, -1.06, 0.0), Vector3(0.14, 0.08, 1.0), _flat(COLOR_DARK_METAL), false)
 
 
 ## Glücksrad: eine Stellwand als Deckung, auf beiden Seiten eine Scheibe mit acht bunten Feldern,
@@ -1398,13 +1424,18 @@ func _build_room(zone_node: Node3D, partitions: Node3D, entrances: Node3D, room:
 	match String(room["key"]):
 		"backstage":
 			_build_backstage_props(zone_node, room)
+			_dress_backstage(zone_node, room)
 		"canteen":
 			_build_canteen_props(zone_node, room)
+			_dress_canteen(zone_node, room)
 		"wardrobe":
 			_build_wardrobe_props(zone_node, room)
+			_dress_wardrobe(zone_node, room)
 		"control_room":
 			_build_control_room_props(zone_node, room)
+			_dress_control_room(zone_node, room)
 	_cast_shadows = false
+	_add_skirting(zone_node, room)
 
 
 ## Aussehen eines Raums: Boden- und Wandmaterial. Die Lichter stehen in _build_room_lights.
@@ -1722,6 +1753,217 @@ func _child_cylinder(body: Node3D, node_name: String, y: float, radius: float, h
 	mesh.layers = _render_layer
 	mesh.cast_shadow = _shadow_setting()
 	body.add_child(mesh, true)
+
+
+# ---------------------------------------------------------------------------------------------
+# Schmuck der Räume (Abschnitt 34): nur Optik, ohne Kollision und ohne eigene Lichter
+# ---------------------------------------------------------------------------------------------
+
+## Abstand des Wandschmucks von der Wand: knapp vor der Verkleidung.
+const WALL_DECO: float = 0.045
+## Leuchtleiste am Fuß der Wände: Höhe ihrer Mitte und Abstand zu Türen und Zombie-Eingängen.
+const SKIRTING_HEIGHT: float = 0.14
+const SKIRTING_GAP: float = 0.3
+## Farben der Balken auf der Quoten-Tafel im Regieraum.
+const CHART_COLORS: Array[Color] = [
+	Color(0.25, 0.75, 1.0), Color(0.95, 0.3, 0.6), Color(0.4, 1.0, 0.5), Color(1.0, 0.85, 0.3),
+	Color(1.0, 0.5, 0.15), Color(0.6, 0.5, 1.0), Color(0.2, 0.9, 0.85),
+]
+const CHART_BARS: Array[float] = [0.45, 0.7, 0.55, 0.95, 0.8, 1.25, 1.5]
+
+
+## Punkt an einer Wand eines Raums. wall: "inner" (Wand zur Bühne), "outer", "north", "south".
+## along: v an der Innen- und Außenwand, u an der Nord- und Südwand. off: Abstand von der Wand.
+func _wall_point(room: Dictionary, wall: String, along: float, y: float, off: float) -> Vector3:
+	match wall:
+		"inner":
+			return _room_point(room, off, along, y)
+		"outer":
+			return _room_point(room, Balance.ZONE2_SIZE.x - off, along, y)
+		"north":
+			return _room_point(room, along, off, y)
+	return _room_point(room, along, Balance.ZONE2_SIZE.z - off, y)
+
+
+## Flacher Quader an einer Wand, ohne Kollision. width entlang der Wand, depth von der Wand weg,
+## off: Abstand seiner Rückseite von der Wand.
+func _wall_box(zone: Node3D, room: Dictionary, node_name: String, wall: String, along: float, y: float,
+		width: float, height: float, depth: float, material: Material, off: float = WALL_DECO) -> MeshInstance3D:
+	var size: Vector3 = Vector3(depth, height, width) if wall == "inner" or wall == "outer" else Vector3(width, height, depth)
+	return _deco(zone, node_name, _wall_point(room, wall, along, y, off + depth * 0.5), size, material)
+
+
+## Schrift an einer Wand. off: Abstand von der Wand.
+func _wall_label(zone: Node3D, room: Dictionary, wall: String, along: float, y: float, off: float,
+		text: String, height: float, color: Color) -> Label3D:
+	var yaw: float = 0.0
+	match wall:
+		"inner":
+			yaw = 90.0 * float(room["side"])
+		"outer":
+			yaw = -90.0 * float(room["side"])
+		"south":
+			yaw = 180.0
+	return _label(zone, text, _wall_point(room, wall, along, y, off), yaw, height, color, COLOR_BLACK)
+
+
+## Flache Scheibe (Teppich), ohne Kollision. center ist ihre Mitte.
+func _disc(parent: Node3D, node_name: String, center: Vector3, radius: float, height: float, material: Material) -> MeshInstance3D:
+	var cylinder: CylinderMesh = CylinderMesh.new()
+	cylinder.top_radius = radius
+	cylinder.bottom_radius = radius
+	cylinder.height = height
+	cylinder.radial_segments = 28
+	cylinder.rings = 1
+	cylinder.material = material
+	var mesh: MeshInstance3D = MeshInstance3D.new()
+	mesh.name = node_name
+	mesh.mesh = cylinder
+	mesh.position = center
+	mesh.layers = _render_layer
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mesh, true)
+	return mesh
+
+
+## Leuchtleiste am Fuß aller vier Wände in der Farbe des Raums, an Türen und Zombie-Eingängen
+## unterbrochen. Unbeleuchtet: Der Raum fasst sie zu einem Netz zusammen.
+func _add_skirting(zone: Node3D, room: Dictionary) -> void:
+	var front: bool = int(room["row"]) == 0
+	var width: float = Balance.ZONE2_SIZE.x
+	var depth: float = Balance.ZONE2_SIZE.z
+	var material: StandardMaterial3D = _neon(room["accent"], NEON_SOFT)
+	var door_v: float = float(room["door_z"]) - float(room["min_z"])
+	var side_v: float = depth - float(room["side_offset"]) if front else float(room["side_offset"])
+	var end_gap: Vector2 = Vector2(float(room["end_offset"]), ENTRANCE_WIDTH)
+	var link_gap: Vector2 = Vector2(LINK_DOOR_INSET, DOOR_WIDTH)
+	# Je Wand: ihre Länge und die Öffnung (Mitte, Breite).
+	var walls: Dictionary = {
+		"inner": [depth, Vector2(door_v, DOOR_WIDTH)],
+		"outer": [depth, Vector2(side_v, ENTRANCE_WIDTH)],
+		"north": [width, link_gap if front else end_gap],
+		"south": [width, end_gap if front else link_gap],
+	}
+	for wall: String in walls:
+		var length: float = float((walls[wall] as Array)[0])
+		var gap: Vector2 = (walls[wall] as Array)[1]
+		var low: float = gap.x - gap.y * 0.5 - SKIRTING_GAP
+		var high: float = gap.x + gap.y * 0.5 + SKIRTING_GAP
+		for piece: Vector2 in [Vector2(0.0, low), Vector2(high, length)]:
+			if piece.y - piece.x > 0.2:
+				_wall_box(zone, room, "Skirting", wall, (piece.x + piece.y) * 0.5, SKIRTING_HEIGHT, piece.y - piece.x, 0.05, 0.03, material)
+
+
+## Backstage: Plakate, abgestellte Kulissen, Sandsäcke an Seilen, Leuchtband-Marken am Boden.
+func _dress_backstage(zone: Node3D, room: Dictionary) -> void:
+	# Zwei Plakate auf einer Tafel an der Nordwand.
+	_wall_box(zone, room, "PosterBoard", "north", 11.2, 2.5, 3.9, 2.3, 0.05, _flat(COLOR_BLACK))
+	_wall_box(zone, room, "PosterLive", "north", 10.3, 2.5, 1.65, 2.0, 0.03, _flat(COLOR_STAGE_A), WALL_DECO + 0.05)
+	_wall_box(zone, room, "PosterQuiet", "north", 12.1, 2.5, 1.65, 2.0, 0.03, _flat(COLOR_GOLD), WALL_DECO + 0.05)
+	_wall_label(zone, room, "north", 10.3, 2.5, WALL_DECO + 0.09, "HEUTE\nLIVE", 0.4, _bright(COLOR_WHITE, NEON_SOFT))
+	_wall_label(zone, room, "north", 12.1, 2.5, WALL_DECO + 0.09, "RUHE!\nSENDUNG", 0.28, COLOR_WHITE)
+	# Abgestellte Kulissen an der Südwand.
+	_wall_box(zone, room, "SceneryFlatSky", "south", 11.3, 1.75, 2.4, 3.5, 0.06,
+			_pattern("bands", Color(0.35, 0.7, 0.95), COLOR_WHITE, 0.5, false), 0.08)
+	_wall_box(zone, room, "SceneryFlatField", "south", 12.75, 1.5, 2.0, 3.0, 0.06,
+			_pattern("stripes", Color(0.25, 0.7, 0.35), Color(0.95, 0.85, 0.3), 0.25, false), 0.18)
+	# Sandsäcke an Seilen vor der Außenwand, über Kopfhöhe.
+	var rope: StandardMaterial3D = _glow(COLOR_BLACK)
+	var sack: StandardMaterial3D = _flat(Color(0.6, 0.46, 0.27))
+	var sacks: Array[Vector2] = [Vector2(5.2, 2.75), Vector2(5.8, 2.45), Vector2(6.4, 3.0)]
+	for spot: Vector2 in sacks:
+		_wall_box(zone, room, "SandbagRope", "outer", spot.x, (spot.y + 0.2 + _height2) * 0.5, 0.03, _height2 - spot.y - 0.2, 0.03, rope, 0.5)
+		_wall_box(zone, room, "Sandbag", "outer", spot.x, spot.y, 0.32, 0.46, 0.3, sack, 0.36)
+	# Marken aus Leuchtband am Boden: ein Kreuz und vier Ecken.
+	var tape: StandardMaterial3D = _glow(Color(0.85, 0.8, 0.2))
+	var mark: Vector3 = _room_point(room, 7.0, 6.8, 0.008)
+	for turn: float in [45.0, -45.0]:
+		_deco(zone, "TapeMark", mark, Vector3(0.8, 0.012, 0.09), tape, turn)
+	for cu: float in [-1.0, 1.0]:
+		for cv: float in [-1.0, 1.0]:
+			var corner: Vector3 = mark + Vector3(cu * 1.8, 0.0, cv * 1.4)
+			_deco(zone, "TapeMark", corner - Vector3(cu * 0.2, 0.0, 0.0), Vector3(0.49, 0.012, 0.09), tape)
+			_deco(zone, "TapeMark", corner - Vector3(0.0, 0.0, cv * 0.2), Vector3(0.09, 0.012, 0.49), tape)
+
+
+## Kantine: zwei Wimpelketten unter der Decke, Wanduhr, Werbetafel.
+func _dress_canteen(zone: Node3D, room: Dictionary) -> void:
+	var line_y: float = _height2 - 0.75
+	var line: StandardMaterial3D = _glow(COLOR_BLACK)
+	_deco(zone, "PennantLine", _room_point(room, 7.0, 6.0, line_y), Vector3(13.6, 0.02, 0.02), line)
+	_deco(zone, "PennantLine", _room_point(room, 7.0, 6.0, line_y), Vector3(0.02, 0.02, 11.6), line)
+	for i: int in range(21):
+		var along_u: MeshInstance3D = _deco(zone, "Pennant", _room_point(room, 0.6 + 0.64 * float(i), 6.0, line_y - 0.22),
+				Vector3(0.3, 0.3, 0.02), _glow(AUDIENCE_SHIRTS[i % AUDIENCE_SHIRTS.size()]))
+		along_u.rotation_degrees = Vector3(0.0, 0.0, 45.0)
+	for i: int in range(18):
+		var along_v: MeshInstance3D = _deco(zone, "Pennant", _room_point(room, 7.0, 0.5 + 0.647 * float(i), line_y - 0.22),
+				Vector3(0.02, 0.3, 0.3), _glow(AUDIENCE_SHIRTS[(i + 3) % AUDIENCE_SHIRTS.size()]))
+		along_v.rotation_degrees = Vector3(45.0, 0.0, 0.0)
+	# Wanduhr an der Nordwand.
+	var clock_u: float = 10.8
+	var clock_y: float = 3.3
+	var hand: StandardMaterial3D = _glow(COLOR_BLACK)
+	_wall_box(zone, room, "ClockFrame", "north", clock_u, clock_y, 1.0, 1.0, 0.05, _flat(COLOR_BLACK))
+	_wall_box(zone, room, "ClockFace", "north", clock_u, clock_y, 0.84, 0.84, 0.03, _glow(Color(0.9, 0.9, 0.84)), WALL_DECO + 0.05)
+	var face_off: float = WALL_DECO + 0.08
+	for tick: Vector2 in [Vector2(0.0, 0.34), Vector2(0.0, -0.34), Vector2(0.34, 0.0), Vector2(-0.34, 0.0)]:
+		_wall_box(zone, room, "ClockTick", "north", clock_u + tick.x, clock_y + tick.y, 0.07, 0.07, 0.015, hand, face_off)
+	_wall_box(zone, room, "ClockHand", "north", clock_u, clock_y + 0.14, 0.05, 0.3, 0.015, hand, face_off)
+	_wall_box(zone, room, "ClockHand", "north", clock_u + 0.1, clock_y, 0.22, 0.06, 0.015, hand, face_off)
+	# Werbetafel an der Südwand.
+	_wall_box(zone, room, "AdFrame", "south", 8.8, 2.6, 3.5, 1.7, 0.05, _flat(COLOR_GOLD))
+	_wall_box(zone, room, "AdBoard", "south", 8.8, 2.6, 3.3, 1.5, 0.03, _flat(Color(0.72, 0.1, 0.12)), WALL_DECO + 0.05)
+	_wall_label(zone, room, "south", 8.8, 2.86, WALL_DECO + 0.09, "NACHSCHLAG", 0.4, COLOR_WHITE)
+	_wall_label(zone, room, "south", 8.8, 2.3, WALL_DECO + 0.09, "NUR FÜR GEWINNER", 0.22, _bright(COLOR_GOLD, NEON_SOFT))
+
+
+## Garderobe: runder Teppich unter dem Leuchter, Ahnengalerie der Stars.
+func _dress_wardrobe(zone: Node3D, room: Dictionary) -> void:
+	var middle: Vector3 = _room_point(room, Balance.ZONE2_SIZE.x * 0.5, Balance.ZONE2_SIZE.z * 0.5)
+	_disc(zone, "RugRim", middle + Vector3(0.0, 0.005, 0.0), 1.9, 0.01, _flat(COLOR_GOLD))
+	_disc(zone, "Rug", middle + Vector3(0.0, 0.008, 0.0), 1.74, 0.016, _flat(Color(0.3, 0.12, 0.5)))
+	_disc(zone, "RugHeart", middle + Vector3(0.0, 0.011, 0.0), 0.6, 0.022, _flat(COLOR_GOLD))
+	# Drei Porträts auf einer goldenen Tafel an der Südwand.
+	_wall_box(zone, room, "PortraitBoard", "south", 2.9, 2.75, 4.3, 1.75, 0.05, _flat(COLOR_GOLD))
+	var shade: StandardMaterial3D = _glow(Color(0.1, 0.06, 0.14))
+	var skin: StandardMaterial3D = _glow(Color(0.93, 0.74, 0.6))
+	var backs: Array[Color] = [Color(0.25, 0.62, 0.78), Color(0.82, 0.35, 0.55), Color(0.45, 0.72, 0.38)]
+	for i: int in range(backs.size()):
+		var u: float = 1.5 + 1.4 * float(i)
+		_wall_box(zone, room, "Portrait", "south", u, 2.75, 1.2, 1.5, 0.03, _glow(backs[i]), WALL_DECO + 0.05)
+		_wall_box(zone, room, "PortraitBody", "south", u, 2.22, 0.78, 0.44, 0.015, shade, WALL_DECO + 0.08)
+		_wall_box(zone, room, "PortraitCollar", "south", u, 2.4, 0.16, 0.1, 0.015, _glow(COLOR_WHITE), WALL_DECO + 0.095)
+		_wall_box(zone, room, "PortraitHead", "south", u, 2.68, 0.36, 0.42, 0.015, skin, WALL_DECO + 0.08)
+		_wall_box(zone, room, "PortraitHair", "south", u, 2.94, 0.44, 0.16, 0.015, shade, WALL_DECO + 0.095)
+	_wall_label(zone, room, "south", 2.9, 1.62, WALL_DECO + 0.02, "UNSERE STARS", 0.24, _bright(COLOR_GOLD, NEON_SOFT))
+
+
+## Regieraum: Quoten-Tafel, Schallschutz, Uhr, Kabelbrücken am Boden, rote Lampe über der Tür.
+func _dress_control_room(zone: Node3D, room: Dictionary) -> void:
+	var accent: Color = room["accent"]
+	# Quoten-Tafel an der Südwand: Die Balken steigen an.
+	_wall_box(zone, room, "RatingsBoard", "south", 11.0, 2.5, 3.5, 2.4, 0.06, _flat(COLOR_BLACK))
+	for i: int in range(CHART_BARS.size()):
+		_wall_box(zone, room, "RatingsBar", "south", 9.74 + 0.42 * float(i), 1.5 + CHART_BARS[i] * 0.5, 0.3, CHART_BARS[i], 0.03,
+				_neon(CHART_COLORS[i], SCREEN_GLOW), WALL_DECO + 0.06)
+	_wall_label(zone, room, "south", 11.0, 3.4, WALL_DECO + 0.1, "QUOTE", 0.3, _bright(accent, NEON_SOFT))
+	# Schallschutz an Süd- und Außenwand, darunter je eine Leuchtlinie.
+	var foam: StandardMaterial3D = _pattern("checker", Color(0.11, 0.12, 0.18), Color(0.2, 0.22, 0.32), 0.125, false)
+	_wall_box(zone, room, "FoamPanelSouth", "south", 3.3, 2.4, 3.5, 1.5, 0.08, foam)
+	_wall_box(zone, room, "FoamGlow", "south", 3.3, 1.58, 3.5, 0.04, 0.03, _neon(accent, NEON))
+	_wall_box(zone, room, "FoamPanelOuter", "outer", 6.1, 1.7, 1.7, 1.5, 0.08, foam)
+	_wall_box(zone, room, "FoamGlow", "outer", 6.1, 0.88, 1.7, 0.04, 0.03, _neon(accent, NEON))
+	# Uhr über dem Schallschutz der Außenwand.
+	_wall_box(zone, room, "ClockCase", "outer", 6.1, 3.1, 1.7, 0.7, 0.08, _flat(COLOR_BLACK))
+	_wall_label(zone, room, "outer", 6.1, 3.1, WALL_DECO + 0.1, "20:15", 0.42, _bright(Color(1.0, 0.25, 0.2), NEON))
+	# Kabelbrücken vom Regiepult zu den Serverschränken.
+	var duct: StandardMaterial3D = _pattern("hazard", COLOR_GOLD, COLOR_BLACK, 0.15)
+	_deco_span(zone, "CableDuctDesk", _room_point(room, 6.9, 2.5, 0.0), _room_point(room, 10.3, 2.76, 0.02), duct)
+	_deco_span(zone, "CableDuctRacks", _room_point(room, 10.04, 2.76, 0.0), _room_point(room, 10.3, 7.5, 0.02), duct)
+	# Rote Lampe über der Tür zur Bühne.
+	var door_v: float = float(room["door_z"]) - float(room["min_z"])
+	_wall_box(zone, room, "OnAirLamp", "inner", door_v, DOOR_HEIGHT + 1.25, 0.6, 0.18, 0.14, _neon(Color(1.0, 0.25, 0.2), NEON))
 
 
 # ---------------------------------------------------------------------------------------------

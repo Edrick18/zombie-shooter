@@ -8,7 +8,7 @@ extends SceneTree
 ##
 ## Bilder: 00 Ladebild, 01 Startblick, 02 Welle mit Elite, 03 Feuer aus der Nähe, 04 Kisten am Boden,
 ## 05a/05b Kistenwahl (Silber, Gold mit Trostpreisen), 06 HUD mit sechs Upgrades, Synergie und
-## wenig Leben, 06b der Moment eines Treffers, 07 Blitz/Explosion/Konfetti, 08 Backstage mit Wandkauf, 09a Tür mit Hinweis,
+## wenig Leben, 06b der Moment eines Treffers, 06c Richtungsanzeigen (Schlag von hinten, letzte Zombies), 07 Blitz/Explosion/Konfetti, 08 Backstage mit Wandkauf, 09a Tür mit Hinweis,
 ## 09b Wandkauf Schrotflinte mit Hinweis, 10 Pausemenü, 11 Game Over.
 ##
 ## Das Skript beendet sich immer: nach dem letzten Bild, bei einem Fehler über das Zeitlimit.
@@ -60,6 +60,8 @@ func _run() -> void:
 	_game.set("progress_file_enabled", false)
 	# Auch die Einstellungen nicht: Das Einstellungs-Menü speichert beim Schließen.
 	(load("res://scripts/game/settings.gd") as GDScript).set("write_enabled", false)
+	# Auch die Merkliste der Shader im Spielordner bleibt, wie sie ist.
+	(load("res://scripts/game/fx/shader_keep.gd") as GDScript).set("user_file_enabled", false)
 	(_game.get("progress") as RefCounted).set("unlock_all", true)
 	# Fundstücke kommen hier heil an: Die Messung räumt selbst ein und repariert nichts.
 	_game.set("broken_loot", false)
@@ -91,6 +93,7 @@ func _run() -> void:
 	await _shot_chests()
 	await _shot_choice()
 	await _shot_hud_build()
+	await _shot_pointers()
 	await _shot_effects()
 	await _shot_pause()
 	await _shot_game_over()
@@ -324,6 +327,28 @@ func _shot_hud_build() -> void:
 	player.call("take_damage", 20.0)
 	await _wait(0.06)
 	await _save("06b_hit")
+
+
+## Richtungsanzeigen (Abschnitt 31): drei Zombies übrig, einer im Bild, einer rechts außerhalb,
+## einer hinter dem Spieler, dazu ein Schlag von hinten.
+func _shot_pointers() -> void:
+	await _clear_field()
+	var here: Vector3 = _spawn_point()
+	_place(here, here + Vector3(0.0, 1.4, -10.0))
+	# Der Treffer des vorigen Bilds macht kurz unverwundbar: erst danach zählt der neue Schlag.
+	await _wait(Balance.PLAYER_HIT_INVULNERABILITY + 0.2)
+	_player().call("heal", 100.0)
+	_spawn("walker", here + Vector3(-3.0, 0.0, -9.0))
+	_spawn("walker", here + Vector3(9.0, 0.0, 1.0))
+	var behind: Node3D = _spawn("sprinter", here + Vector3(-1.0, 0.0, 5.0))
+	_events.emit_signal("zombies_left_changed", 3)
+	await _wait(0.25)
+	_place(here, here + Vector3(0.0, 1.4, -10.0))
+	_events.emit_signal("player_struck", behind.global_position)
+	_player().call("take_damage", 10.0)
+	await _wait(0.12)
+	await _save("06c_pointers")
+	_events.emit_signal("zombies_left_changed", 13)
 
 
 func _shot_effects() -> void:

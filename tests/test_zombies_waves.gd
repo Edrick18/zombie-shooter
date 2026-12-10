@@ -31,8 +31,11 @@ const PART_NAMES: Array[String] = [
 ]
 ## Leistung: höchstens so viele MeshInstance3D je Zombie (jeder sichtbare ist ein Zeichenaufruf),
 ## und höchstens so viele, wenn er zugleich brennt, vergiftet, verlangsamt und markiert ist.
-const MESH_LIMIT: int = 14
-const MESH_LIMIT_ALL_STATES: int = 17
+## Seit Abschnitt 32 zählt der Bodenschatten als ein Netz mehr (vorher 14 und 17).
+const MESH_LIMIT: int = 15
+const MESH_LIMIT_ALL_STATES: int = 18
+## Höchste Eckenzahl aller Netze einer Zombie-Figur (Abschnitt 35, die größte hat rund 8700).
+const CORNER_LIMIT: int = 10000
 
 
 ## Ersatz-Spieler: merkt sich Schläge und Heilung.
@@ -95,6 +98,7 @@ func _run() -> void:
 		_game.set("player", _player)
 		_test_setup_and_shape()
 		_test_body_parts()
+		_test_body_trim()
 		_test_head_zone()
 		_test_body_motion()
 		await _test_death_looks()
@@ -116,6 +120,7 @@ func _run() -> void:
 		await _test_navigation_and_hop()
 		await _test_hop_only_at_world_walls()
 		_test_pose_follows_physics()
+		_test_ground_shadow()
 		paused = false
 		_world.queue_free()
 		await process_frame
@@ -507,6 +512,38 @@ func _test_body_parts() -> void:
 	_game.set("player", _player)
 
 
+## Feinheiten (Abschnitt 35): Sie liegen auf dem Rumpf auf, stecken in den Netzen der Körperteile
+## (je Teil weiter eine Fläche), bleiben in der Eckenzahl begrenzt und ragen nicht unter die Schuhe.
+func _test_body_trim() -> void:
+	var look: GDScript = load(LOOK_PATH) as GDScript
+	for type: String in TYPES:
+		var metrics: Dictionary = look.call("get_metrics", type)
+		var unit: float = float(look.call("type_height", type))
+		var y: float = float(metrics["shoulder_up"]) * 0.5
+		var middle: float = float(look.call("_skin_z", metrics, y, 0.0))
+		var aside: float = float(look.call("_skin_z", metrics, y, float(metrics["chest_w"]) * 0.5))
+		_check(is_equal_approx(middle, float(look.call("_front", metrics, y))) and aside < middle and aside > middle * 0.5,
+				"%s: Die Rumpf-Oberfläche ist vorn in der Mitte am weitesten (Mitte %.3f, seitlich %.3f)." % [type, middle, aside])
+		var sole: float = -(float(metrics["shin"]) + float(metrics["ankle"]) * 1.15) * unit
+		for variant: int in int(look.get("VARIANT_COUNT")):
+			var meshes: Dictionary = look.call("get_look", type, variant)
+			var corners: int = 0
+			var whole: bool = true
+			for key: String in meshes:
+				var mesh: ArrayMesh = meshes[key]
+				var arrays: Array = mesh.surface_get_arrays(0)
+				var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+				if mesh.get_surface_count() != 1 or (arrays[Mesh.ARRAY_NORMAL] as PackedVector3Array).size() != points.size() \
+						or (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size() != points.size():
+					whole = false
+				corners += points.size()
+			_check(meshes.size() == 11 and whole, "%s %d: elf Netze mit je einer Fläche, Normale und Farbe an jeder Ecke." % [type, variant])
+			_check(corners > 4000 and corners < CORNER_LIMIT, "%s %d: höchstens %d Ecken je Figur (sind %d)." % [type, variant, CORNER_LIMIT, corners])
+			for key: String in ["shin_l", "shin_r"]:
+				var lowest: float = (meshes[key] as ArrayMesh).get_aabb().position.y
+				_check(lowest >= sole, "%s %d: %s ragt nicht unter die Schuhsohle (%.3f, Grenze %.3f)." % [type, variant, key, lowest, sole])
+
+
 ## Die Trefferzone für den Kopf deckt sich mit dem sichtbaren Kopf: im Stand, bei jedem Exemplar
 ## und beim Gehen.
 func _test_head_zone() -> void:
@@ -890,6 +927,44 @@ func _test_look_keeps_seed() -> void:
 	_game.call("start_run", 11)
 	await process_frame
 	_game.set("player", _player)
+
+
+## Bodenschatten (Abschnitt 32): Jeder Zombie hat eine flache Scheibe unter den Füßen, alle
+## teilen sich ein Netz, die Größe folgt dem Körper, beim Tod verschwindet sie.
+func _test_ground_shadow() -> void:
+	_game.set("player", null)
+	var walker: CharacterBody3D = _make_zombie("walker", 1, Vector3(24.0, 0.0, 0.0))
+	var elite: CharacterBody3D = _make_zombie("elite", 1, Vector3(27.0, 0.0, 0.0))
+	var small: MeshInstance3D = walker.get_node_or_null("GroundShadow") as MeshInstance3D
+	var big: MeshInstance3D = elite.get_node_or_null("GroundShadow") as MeshInstance3D
+	_check(small != null and big != null, "Jeder Zombie hat einen Bodenschatten (GroundShadow).")
+	if small == null or big == null:
+		walker.queue_free()
+		elite.queue_free()
+		return
+	_check(small.mesh != null and small.mesh == big.mesh, "Alle Zombies teilen sich ein Netz für den Schatten.")
+	_check(small.get_parent() == walker, "Der Schatten hängt am Zombie, nicht am zuckenden Körper.")
+	_check(small.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "Der Schatten wirft selbst keinen Schatten.")
+	_check(small.position.y > 0.0 and small.position.y < 0.08, "Der Schatten liegt knapp über dem Boden, war %.3f." % small.position.y)
+	var radius: float = float(walker.get("body_radius"))
+	_check(small.scale.x > radius * 1.2 and small.scale.x < radius * 2.5 and is_equal_approx(small.scale.x, small.scale.z),
+		"Der Schatten ist rund und etwas breiter als der Körper, war %.2f bei Radius %.2f." % [small.scale.x, radius])
+	_check(big.scale.x > small.scale.x, "Der Schatten der Elite ist größer.")
+	var material: StandardMaterial3D = small.mesh.surface_get_material(0) as StandardMaterial3D
+	_check(material != null and material.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
+		and material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA and material.vertex_color_use_as_albedo,
+		"Das Material des Schattens ist unbeleuchtet, durchsichtig und nimmt die Farben der Ecken.")
+	var colors: PackedColorArray = small.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
+	var rim_clear: bool = colors.size() > 8
+	for index: int in range(colors.size() - 8, colors.size()):
+		if index >= 0 and colors[index].a > 0.001:
+			rim_clear = false
+	_check(rim_clear and colors[0].a > 0.3 and colors[0].a < 0.8, "Der Schatten ist in der Mitte dunkel und läuft am Rand ganz aus.")
+	walker.call("take_damage", 9999.0, {"source": "bullet", "headshot": false, "weapon_id": "pistol"})
+	_check(bool(walker.get("is_dead")) and not small.visible, "Mit dem Tod verschwindet der Schatten.")
+	_check(big.visible or not elite.is_on_floor(), "Der Schatten der lebenden Elite bleibt.")
+	walker.queue_free()
+	elite.queue_free()
 
 
 func _test_damage_and_death() -> void:

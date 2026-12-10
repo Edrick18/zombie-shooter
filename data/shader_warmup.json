@@ -129,6 +129,10 @@
 		{
 			"key": "emission_enabled=1,vertex_color_use_as_albedo=1",
 			"usage": 1
+		},
+		{
+			"key": "shading_mode=0,transparency=1,vertex_color_use_as_albedo=1",
+			"usage": 1
 		}
 	],
 	"version": 1

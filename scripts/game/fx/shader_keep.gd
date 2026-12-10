@@ -50,6 +50,9 @@ static var _defaults: Dictionary = {}
 static var _placeholder_texture: ImageTexture = null
 ## true: Jede neu gelernte Art wird sofort in USER_LIST gespeichert (schaltet warmup.gd ein).
 static var autosave: bool = false
+## false: Die gelernte Liste (USER_LIST) wird nie geschrieben. Werkzeuge mit Bildschirm schalten das
+## ab, damit sie im Spielordner des Nutzers nichts verändern (Abschnitt 32). Das Spiel selbst nie.
+static var user_file_enabled: bool = true
 static var _dirty: bool = false
 
 
@@ -180,6 +183,8 @@ static func save_if_changed() -> void:
 
 ## Schreibt alle bekannten Arten als JSON nach path. Gibt false zurück, wenn das nicht geht.
 static func save_list(path: String) -> bool:
+	if path == USER_LIST and not user_file_enabled:
+		return false
 	var materials: Array = []
 	for key: String in _held:
 		materials.append({"key": key, "usage": int(_usage.get(key, USE_MESH))})

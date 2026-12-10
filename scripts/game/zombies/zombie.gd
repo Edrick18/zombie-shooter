@@ -93,6 +93,12 @@ const SLOW_GLOW: float = 0.45
 const MARK_COLOR: Color = Color(1.0, 0.2, 0.75)
 const MARK_SIZE: float = 0.2
 const MARK_GAP: float = 0.28
+## Bodenschatten (Abschnitt 32): weiche dunkle Scheibe unter den Füßen. Radius als Vielfaches
+## des Körper-Radius, Deckkraft in der Mitte, Höhe über dem Boden und Zahl der Ecken.
+const GROUND_SHADOW_RADIUS: float = 1.7
+const GROUND_SHADOW_ALPHA: float = 0.55
+const GROUND_SHADOW_LIFT: float = 0.03
+const GROUND_SHADOW_SEGMENTS: int = 20
 const BAR_WIDTH: float = 0.9
 const BAR_HEIGHT: float = 0.09
 
@@ -100,6 +106,8 @@ const BAR_HEIGHT: float = 0.09
 static var _poison_bubble_mesh: ArrayMesh = null
 ## Netz und Material der Markierung teilen sich alle Zombies.
 static var _mark_mesh: PrismMesh = null
+## Netz und Material des Bodenschattens (Radius 1) teilen sich alle Zombies.
+static var _ground_shadow_mesh: ArrayMesh = null
 ## Netz der Flammen (Höhe 1, wird auf die Körperhöhe gestreckt), für alle Zombies geteilt.
 static var _flame_mesh: ArrayMesh = null
 ## Kamera dieses Bilds (einmal je Bild ermittelt), für die Abstufung der Animation.
@@ -130,6 +138,7 @@ var look_seed: int = -1
 var _shape: CollisionShape3D
 var _body: ZombieBody
 var _flames: MeshInstance3D
+var _ground_shadow: MeshInstance3D
 var _glow: OmniLight3D
 var _bar: Node3D
 var _bar_fill: MeshInstance3D
@@ -206,6 +215,7 @@ func _ready() -> void:
 	collision_mask = Balance.MASK_ZOMBIE
 	floor_snap_length = 0.25
 	_build_body()
+	_build_ground_shadow()
 	_build_agent()
 	# Zeitversatz, damit nicht alle Zombies im selben Bild rechnen und im Gleichschritt wackeln.
 	_repath_left = randf() * Balance.ZOMBIE_REPATH_INTERVAL
@@ -259,6 +269,9 @@ func _physics_process(delta: float) -> void:
 			walk = _steer(delta, target.global_position, direct) * speed
 	_move(delta, walk)
 	_stepped = true
+	# In der Luft (Sprung, Fall) gibt es keinen Schatten unter den Füßen.
+	if is_instance_valid(_ground_shadow):
+		_ground_shadow.visible = is_on_floor()
 	_face(delta, walk, direct, distance)
 	_tick_attack(delta, target, distance, height_diff, reach_clear)
 
@@ -507,6 +520,8 @@ func _die(info: Dictionary) -> void:
 		_bar.visible = false
 	if is_instance_valid(_flames):
 		_flames.visible = false
+	if is_instance_valid(_ground_shadow):
+		_ground_shadow.visible = false
 	_start_body_death(info)
 	Events.zombie_killed.emit(self, info)
 
@@ -801,6 +816,8 @@ func _tick_attack(delta: float, target: Node3D, distance: float, height_diff: fl
 			_strike_left = STRIKE_TIME
 			var reach: float = get_attack_range() + Balance.ZOMBIE_ATTACK_HIT_RANGE_BONUS
 			if distance <= reach and in_height and reach_clear and target.has_method("take_damage"):
+				# Erst die Stelle des Schlags melden (Schadensrichtung im HUD), dann der Schaden.
+				Events.player_struck.emit(global_position)
 				target.call("take_damage", attack_damage)
 	elif _attack_cooldown_left <= 0.0 and distance <= get_attack_range() and in_height and reach_clear:
 		_windup_left = Balance.ZOMBIE_ATTACK_WINDUP
@@ -909,6 +926,55 @@ func _build_poison_marker() -> void:
 		_poison_marker.add_child(cluster)
 	_body.add_child(_poison_marker)
 	_animate_poison()
+
+
+## Bodenschatten: eine flache Scheibe knapp über dem Boden, in der Mitte dunkel, zum Rand hin
+## durchsichtig (Farben in den Ecken, kein Bild). Sie hängt am Zombie selbst, nicht am Körper:
+## Zucken und Taumeln bewegen sie nicht. Nur Optik.
+func _build_ground_shadow() -> void:
+	if _ground_shadow_mesh == null:
+		_ground_shadow_mesh = _make_ground_shadow_mesh()
+	_ground_shadow = MeshInstance3D.new()
+	_ground_shadow.name = "GroundShadow"
+	_ground_shadow.mesh = _ground_shadow_mesh
+	_ground_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ground_shadow.position = Vector3(0.0, GROUND_SHADOW_LIFT, 0.0)
+	var radius: float = body_radius * GROUND_SHADOW_RADIUS
+	_ground_shadow.scale = Vector3(radius, 1.0, radius)
+	add_child(_ground_shadow)
+
+
+## Scheibe mit Radius 1 in der Bodenebene: Mitte, ein Ring auf halbem Weg, ein Ring am Rand.
+static func _make_ground_shadow_mesh() -> ArrayMesh:
+	var vertices: PackedVector3Array = PackedVector3Array([Vector3.ZERO])
+	var colors: PackedColorArray = PackedColorArray([Color(0.0, 0.0, 0.0, GROUND_SHADOW_ALPHA)])
+	var indices: PackedInt32Array = PackedInt32Array()
+	var rings: Array[Vector2] = [Vector2(0.5, GROUND_SHADOW_ALPHA * 0.72), Vector2(1.0, 0.0)]
+	for ring: Vector2 in rings:
+		for i: int in GROUND_SHADOW_SEGMENTS:
+			var angle: float = TAU * float(i) / float(GROUND_SHADOW_SEGMENTS)
+			vertices.append(Vector3(cos(angle) * ring.x, 0.0, sin(angle) * ring.x))
+			colors.append(Color(0.0, 0.0, 0.0, ring.y))
+	for i: int in GROUND_SHADOW_SEGMENTS:
+		var next: int = (i + 1) % GROUND_SHADOW_SEGMENTS
+		var inner_a: int = 1 + i
+		var inner_b: int = 1 + next
+		var outer_a: int = 1 + GROUND_SHADOW_SEGMENTS + i
+		var outer_b: int = 1 + GROUND_SHADOW_SEGMENTS + next
+		indices.append_array(PackedInt32Array([0, inner_b, inner_a, inner_a, inner_b, outer_b, inner_a, outer_b, outer_a]))
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var material: StandardMaterial3D = StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.vertex_color_use_as_albedo = true
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mesh.surface_set_material(0, material)
+	return mesh
 
 
 ## Markierung: eine kleine, auf der Spitze stehende Pyramide über dem Kopf (über dem Lebensbalken
